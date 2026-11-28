@@ -498,6 +498,97 @@ def _estrutura(api, pid, reqs):
 def _faixa(sid, r0, r1, c0, c1):   # índices começando em 1, fim incluído
     return {"sheetId": sid, "startRowIndex": r0 - 1, "endRowIndex": r1, "startColumnIndex": c0 - 1, "endColumnIndex": c1}
 
+def fechar_insights(api, pid):
+    """💬 Quando sai um insight novo, os campos em branco dos insights ANTERIORES viram NÃO (só o mais recente fica em branco,
+    esperando as respostas). Não mexe em quem estava afastado/excluído, em quem ainda não estava nas listas naquela data, nem no "-"."""
+    aba = _aba_real(api, pid, "Insights")
+    if not aba:
+        return 0
+    v = _ler(api, pid, f"'{aba}'!A1:BZ400")
+    if len(v) < 8:
+        return 0
+    lin = lambda r: list(v[r - 1]) + [""] * 80 if r - 1 < len(v) else [""] * 80
+    cols, c = {}, 4
+    while True:   # os irmãos: linha 6, da coluna D até as colunas das contas
+        nm = str(lin(6)[c - 1]).strip()
+        if not nm or _sa(nm).startswith(("presen", "insig", "%", "respost", "total")):
+            break
+        cols[_sa(nm)] = c; c += 1
+    def data(x):
+        if isinstance(x, (int, float)) and x > 20000:
+            return (datetime.datetime(1899, 12, 30) + datetime.timedelta(days=float(x))).date().isoformat()
+        try:
+            return datetime.datetime.strptime(str(x).strip()[:10], "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            return ""
+    ins = [(r, data(lin(r)[1])) for r in range(8, len(v) + 1) if str(lin(r)[2]).strip() and data(lin(r)[1])]
+    if len(ins) < 2:
+        return 0
+    hoje = datetime.date.today().isoformat()
+    ate_hoje = [d for _, d in ins if d <= hoje]
+    if not ate_hoje:
+        return 0
+    ult = max(ate_hoje)   # o insight atual: o mais recente até hoje (os futuros, já criados, ficam como estão)
+    # quem conta em cada data: ativos, e só a partir da data "Listas a partir de" (se houver)
+    aba_di, C, *_ = _di_mapa(api, pid)
+    vdi = _ler(api, pid, f"'{aba_di}'!A1:AN400")
+    cab = [_sa(x) for x in (vdi[0] if vdi else [])]
+    c_ls = next((i for i, x in enumerate(cab) if x.startswith("listas a partir")), None)
+    c_dv = next((i for i, x in enumerate(cab) if x.startswith("na divis")), None)
+    fora, desde = set(), {}
+    for row in vdi[1:]:
+        row = list(row) + [""] * 40
+        ap = _sa(row[1])
+        if not ap:
+            continue
+        sit = _sa(row[C["sit"] - 1]) if C.get("sit") else ""
+        if sit.startswith(("afast", "exclu")):
+            fora.add(ap)
+        for c_x in (c_ls, c_dv):   # a entrada: "Listas a partir de" ou, sem ela, "Na divisão desde"
+            if c_x is not None and row[c_x] not in ("", None) and data(row[c_x]):
+                desde[ap] = data(row[c_x]); break
+    # sem nenhuma das duas datas: a entrada é a primeira marcação dele (Presença ou Insights), como o app já conta a porcentagem
+    prim = {}
+    def marcas(vv, cl):
+        lin_ = lambda r: list(vv[r - 1]) + [""] * 80
+        for r in range(8, len(vv) + 1):
+            d_ = data(lin_(r)[1])
+            if not d_:
+                continue
+            for ap, col in cl.items():
+                if str(lin_(r)[col - 1]).strip() and (ap not in prim or d_ < prim[ap]):
+                    prim[ap] = d_
+    marcas(v, cols)
+    try:
+        aba_p = _aba_real(api, pid, "Presenca")
+        vp = _ler(api, pid, f"'{aba_p}'!A1:BZ400") if aba_p else []
+        if len(vp) >= 8:
+            cp, k = {}, 4
+            while True:
+                nm = str((list(vp[5]) + [""] * 80)[k - 1]).strip()
+                if not nm or _sa(nm).startswith(("presen", "insig", "%", "respost", "total")):
+                    break
+                cp[_sa(nm)] = k; k += 1
+            marcas(vp, cp)
+    except Exception:
+        pass
+    for ap in cols:
+        if ap not in desde:
+            desde[ap] = prim.get(ap, "9999-12-31")   # nunca marcado: não recebe NÃO (ainda não dá para saber quando entrou)
+    grav = []
+    for r, d in ins:
+        if d >= ult:
+            continue   # o insight mais recente fica em branco
+        for ap, col in cols.items():
+            if ap in fora or (desde.get(ap) and d < desde[ap]):
+                continue
+            if str(lin(r)[col - 1]).strip() == "":
+                grav.append((f"'{aba}'!{_col(col)}{r}", "NÃO"))
+    if grav:
+        _gravar(api, pid, grav)
+        print(f"Insights: {len(grav)} campo(s) em branco de insights anteriores viraram NÃO (o mais recente continua aberto).")
+    return len(grav)
+
 def _di_mapa(api, pid):
     aba = _aba_real(api, pid, "Dados Integrantes")
     v = _ler(api, pid, f"'{aba}'!A1:AN400")
@@ -2140,6 +2231,10 @@ def main():
     _tempo("carregar a memória (_estado)")
     migrar_entradas(api, planilha_id)
     resumo_fila = processar_fila(api, planilha_id)
+    try:
+        fechar_insights(api, planilha_id)   # 💬 os brancos dos insights anteriores viram NÃO
+    except Exception as e:
+        print(f"Aviso: insights anteriores não fechados ({type(e).__name__}: {e}).")
     _tempo("fila de lançamentos")
     try:
         limpar_flys(g)   # os flys de eventos com mais de 6 meses saem da pasta e do site

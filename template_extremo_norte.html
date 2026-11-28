@@ -773,7 +773,10 @@ body.iz-preencher .wrap > *:not(header):not(#analBar):not(#insZap):not(footer):n
 .lw-col>.lw-l:nth-child(even of :not([hidden]):not(.filt)){background:rgba(236,231,220,.16)}.lw-col>.lw-l:nth-child(odd of :not([hidden]):not(.filt)){background:rgba(0,0,0,.38)}
 .lw-l[hidden],#lLista .lw-l[hidden]{display:none!important}
 #lLista .lw-l.filt,#lLista .lanc-g.filt,#lLista .lw-col.filt,#lLista .lanc-just.filt{display:none!important}   /* 🔎 filtro "Sem resposta" do Lançar (só visual) */
-#lFiltro{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}#lFiltro button{font:inherit;font-weight:700;font-size:15px;padding:9px 16px;border-radius:999px;border:1px solid rgba(236,231,220,.25);background:transparent;color:#ECE7DC;cursor:pointer}
+#izLista .lw-l.filt,#izLista .lanc-g.filt,#izLista .lw-col.filt{display:none!important}
+#lFiltro,#izFiltro{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}#izFiltro button{font:inherit;font-weight:700;font-size:15px;padding:9px 16px;border-radius:999px;border:1px solid rgba(236,231,220,.25);background:transparent;color:#ECE7DC;cursor:pointer}
+#izFiltro button[aria-pressed="true"]{background:#ECE7DC;color:#141210;border-color:#ECE7DC}#izFiltro button b{margin-left:6px;opacity:.75}
+#lFiltro button{font:inherit;font-weight:700;font-size:15px;padding:9px 16px;border-radius:999px;border:1px solid rgba(236,231,220,.25);background:transparent;color:#ECE7DC;cursor:pointer}
 #lFiltro button[aria-pressed="true"]{background:#ECE7DC;color:#141210;border-color:#ECE7DC}#lFiltro button b{margin-left:6px;opacity:.75}   /* quem ainda não entrou nas listas some de verdade */
 /* a cor da resposta: confirmou = verde clarinho, não vai = vermelho clarinho (sem resposta: o zebrado) */
 .lw-col>.lw-l.ok{background:rgba(76,175,106,.28)!important}.lw-col>.lw-l.nao{background:rgba(214,72,72,.26)!important}
@@ -1550,9 +1553,12 @@ function izMarca(m,v){if(v===1)return "✅";if(v==="-")return "";if(v===0)return
 function izPeriodo(){const d=$("izData")&&$("izData").value;if(!d||!$("izDe"))return;const {ini,fim}=zapCiclo(d);
   const loc=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}:${String(x.getMinutes()).padStart(2,"0")}`;
   $("izDe").value=loc(ini);$("izAte").value=loc(fim)}
-function izCarregar(){const e=iz.k==null?null:(EV_SETS.ins||[])[iz.k];iz.marca={};iz.fonte={};if($("izLido"))$("izLido").innerHTML="";
+function izProximo(){let mx=0,larg=3;(EV_SETS.ins||[]).forEach(e=>{const m=String(e.e||"").match(/insight\s*0*(\d+)\s*$/i);if(m){const n=+m[1];if(n>mx){mx=n;larg=Math.max(3,(m[0].match(/\d+/)||[""])[0].length)}}});
+  return mx?"Insight "+String(mx+1).padStart(larg,"0"):""}   // 💬 o próximo número (depois do Insight 024, o 025)
+const izJaExiste=n=>(EV_SETS.ins||[]).find(e=>String(e.e||"").trim().toLowerCase()===String(n||"").trim().toLowerCase());
+function izCarregar(){izFiltro=null;const e=iz.k==null?null:(EV_SETS.ins||[])[iz.k];iz.marca={};iz.fonte={};if($("izLido"))$("izLido").innerHTML="";
   M_FULL.forEach((m,i)=>{iz.marca[m.n]=e?(e.p[i]===undefined?null:e.p[i]):null});
-  $("izNum").value=e?e.e:"";$("izData").value=e?e.d:new Date().toISOString().slice(0,10);izPeriodo();izListaUI();izAtualiza()}
+  $("izNum").value=e?e.e:izProximo();$("izData").value=e?e.d:(()=>{const h=new Date();return `${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,"0")}-${String(h.getDate()).padStart(2,"0")}`})();izPeriodo();izListaUI();izAtualiza()}
 function izMontar(){if(!$("insZap")||MODO!=="adm")return;
   const evs=izEventos();
   $("izEv").innerHTML=`<option value="novo">➕ Novo ou alterar insight</option>`+evs.map(e=>`<option value="${e.k}">${fmtD(e.d)} · ${esc(e.e)}</option>`).join("");
@@ -1579,11 +1585,16 @@ function izMontar(){if(!$("insZap")||MODO!=="adm")return;
     izColarAbrir();try{const c=await navigator.clipboard.readText();if(c&&/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(c))$("izColar").value=c}catch(_){}};
   if($("izColarLer"))$("izColarLer").onclick=()=>{const tx=$("izColar").value.trim();if(!tx){alert("Cole as mensagens copiadas do grupo.");return}izLerConversa(null,tx)};
   izCarregar()}
-function izListaUI(){const ord=[...M_FULL].sort((a,b)=>a.o-b.o);
-  $("izLista").innerHTML=GRUPOS.map(g=>{const ms=ord.filter(m=>grupoDe(m)===g);if(!ms.length)return "";
-    return `<div class="lanc-g">${g.toUpperCase()}</div><div class="lw-col">${ms.map(m=>{const v=iz.marca[m.n];
+let izFiltro=null;   // 🔎 null = Todos · Set = os que estavam sem resposta quando "Sem resposta" foi tocado (só visual)
+function izListaUI(){const dI=($("izData")||{}).value||"",ord=[...M_FULL].filter(m=>naLista(m,dI)).sort((a,b)=>a.o-b.o),semR=m=>{const v=iz.marca[m.n];return v==null||v===""};
+  let f=$("izFiltro");if(!f){$("izLista").insertAdjacentHTML("beforebegin",'<div id="izFiltro" role="group" aria-label="Filtro"><button type="button" data-zf="todos">Todos</button><button type="button" data-zf="sem">Sem resposta <b></b></button></div>');f=$("izFiltro");
+    f.onclick=ev=>{const b=ev.target.closest("[data-zf]");if(!b)return;izFiltro=b.dataset.zf==="sem"?new Set(ord.filter(semR).map(m=>m.n)):null;izListaUI();f.scrollIntoView({block:"start",behavior:"smooth"})}}
+  f.querySelector('[data-zf="sem"] b').textContent=ord.filter(semR).length;f.querySelector('[data-zf="todos"]').setAttribute("aria-pressed",!izFiltro);f.querySelector('[data-zf="sem"]').setAttribute("aria-pressed",!!izFiltro);
+  const fora=m=>!!izFiltro&&!izFiltro.has(m.n);
+  $("izLista").innerHTML=GRUPOS.map(g=>{const ms=ord.filter(m=>grupoDe(m)===g);if(!ms.length)return "";const vazio=ms.every(fora);
+    return `<div class="lanc-g${vazio?" filt":""}">${g.toUpperCase()}</div><div class="lw-col${vazio?" filt":""}">${ms.map(m=>{const v=iz.marca[m.n];
       const fo=(iz.fonte||{})[m.n];
-      return `<div class="lw-l"><div class="lw-lin"><span>${esc(lwNome(m))}${fo?`<small class="iz-fonte">💬 "${esc(fo.txt)}" · ${esc(fo.q)}</small>`:""}</span><div class="seg">${[["1","✅",1],["0","❌",0],["-","–","-"]].map(([dv,rot,val])=>
+      return `<div class="lw-l${v===1?" ok":v===0?" nao":""}${fora(m)?" filt":""}"><div class="lw-lin"><span>${esc(lwNome(m))}${fo?`<small class="iz-fonte">💬 "${esc(fo.txt)}" · ${esc(fo.q)}</small>`:""}</span><div class="seg">${[["1","✅",1],["0","❌",0],["-","–","-"]].map(([dv,rot,val])=>
         `<button type="button" data-n="${esc(m.n)}" data-v="${dv}" aria-pressed="${v===val}" style="${v===val?(val===0?"background:var(--sangue)":val===1?"background:var(--presente)":"background:#555"):""}">${rot}</button>`).join("")}</div></div></div>`}).join("")}</div>`}).join("")}
 function izTexto(){const num=$("izNum").value.trim()||"Insight",data=lwBR($("izData").value);
   const cab=[`*🇧🇷💀${num}💀🇧🇷*`,`*Divisão ${DIV_NOME} - ${DIV_REG[0]+DIV_REG.slice(1).toLowerCase()}*`,"-----------------------------------",`*🗓️ Data do insight: ${data}*`,"",
@@ -1603,6 +1614,7 @@ function izAtualiza(){if(!$("insZap"))return;
 async function izSalvar(){const d=$("izData").value,n=$("izNum").value.trim();
   if(!d){alert("Informe a data do insight.");$("izData").focus();return}
   if(!n){alert("Informe o Nº do insight.");$("izNum").focus();return}
+  {const ja=izJaExiste(n);if(iz.k==null&&ja&&ja.d!==d&&!confirm(`Já existe o ${ja.e} (${ja.d.slice(8,10)}/${ja.d.slice(5,7)}). Salvar outro insight com o mesmo nome?\n\nSe é um insight novo, toque em Cancelar e confira o número (o próximo seria ${izProximo()}).`)){$("izNum").focus();return}}
   const marc={};M_FULL.forEach(m=>{const v=iz.marca[m.n];marc[m.n]=v===1?"Sim":v===0?"Não":v==="-"?"-":""});
   const dados={tipo:"lancamento_presenca",versao:2,aba:"Insights",atualizar:true,data:d,evento:n,marcacoes:marc,criado:new Date().toISOString()};
   const slug=n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"insight";
@@ -3380,6 +3392,7 @@ function lancTipo(tp){LANC_TIPO=tp;const z=$("insZap");if(!z)return;
   document.querySelectorAll("#lancTipos [data-lt]").forEach(b=>b.setAttribute("aria-selected",b.dataset.lt===tp));
   if(tp==="insight"&&document.body.dataset.view==="lancar"){$("lancInsLugar").appendChild(z);z.hidden=false;$("lancDet").hidden=true;
     if(!lancTipo.ok){lancTipo.ok=1;try{if($("izEv").value!=="novo"){$("izEv").value="novo";iz.k=null;izCarregar()}}catch(e){}}
+    try{const nv=$("izNum");if($("izEv").value==="novo"&&(!nv.value.trim()||izJaExiste(nv.value))){nv.value=izProximo();izAtualiza()}}catch(e){}   // no "Novo", o número nunca fica o do anterior
     try{izAtualiza()}catch(e){}}
   else{if(z.parentNode!==INS_CASA.parentNode)INS_CASA.parentNode.insertBefore(z,INS_CASA.nextSibling);
     z.hidden=!(document.body.dataset.view==="painel"&&ANAL==="ins"&&IZ_MODO==="preencher");$("lancDet").hidden=false;if(tp==="evento")$("lancDet").open=true}}
