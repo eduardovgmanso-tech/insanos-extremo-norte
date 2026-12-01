@@ -1769,10 +1769,37 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob)throw 0;const fl=new File([blob],"viagem-insanos.png",{type:"image/png"});
     try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:"Viagem · "+x.dest});return}}catch(e){if(e&&e.name==="AbortError")return}
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="viagem-insanos.png";document.body.appendChild(a);a.click();a.remove()}
+  // ---- 📈 o gráfico do consumo: num mês, o km/l de cada abastecimento; em "Todos os meses", a média de cada mês (e o gasto) ----
+  function absGrafico(cv,nota){if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,L=consumo(),MS=[...new Set(L.map(a=>a.d.slice(0,7)))].sort().reverse(),
+      sel=absMes&&(absMes==="todos"||MS.includes(absMes))?absMes:(MS[0]||"todos"),F="Inter, Roboto, Arial, sans-serif",OURO="#E9B949";
+    g.clearRect(0,0,W,H);const X0=86,X1=W-30,Y0=56,Y1=H-(sel==="todos"?132:84);
+    let pts=[];
+    if(sel==="todos"){pts=[...MS].reverse().map(m=>{const a=L.filter(x=>x.d.slice(0,7)===m),k=a.filter(x=>x.kml!=null),l=k.reduce((s,x)=>s+x.l,0);
+        return {r:MESES_N[+m.slice(5)-1].slice(0,3).toLowerCase()+"/"+m.slice(2,4),y:l?k.reduce((s,x)=>s+x.kml*x.l,0)/l:null,gasto:a.reduce((s,x)=>s+x.v,0)}})}
+    else pts=L.filter(a=>a.d.slice(0,7)===sel&&a.kml!=null).map(a=>({r:a.d.slice(8,10)+"/"+a.d.slice(5,7),y:a.kml}));
+    const vals=pts.map(p=>p.y).filter(y=>y!=null);
+    if(!vals.length){g.fillStyle="#BDB7AA";g.font=`600 32px ${F}`;g.textAlign="center";g.fillText("Ainda não há km/l neste período.",W/2,H/2);g.textAlign="left";if(nota)nota.textContent="";return}
+    let mn=Math.min(...vals),mx=Math.max(...vals),pad=Math.max(1,(mx-mn)*.25);mn=Math.max(0,Math.floor(mn-pad));mx=Math.ceil(mx+pad);
+    if(sel==="todos")mn=0;   // nas barras, a escala começa no zero
+    const yv=y=>Y1-(y-mn)/(mx-mn||1)*(Y1-Y0),n=pts.length,xs=i=>n===1?(X0+X1)/2:X0+30+i*((X1-X0-60)/(n-1));
+    g.strokeStyle="rgba(236,231,220,.12)";g.lineWidth=2;g.fillStyle="#8f887d";g.font=`600 30px ${F}`;g.textAlign="right";
+    for(let k=0;k<=4;k++){const y=mn+(mx-mn)*k/4,py=yv(y);g.beginPath();g.moveTo(X0,py);g.lineTo(X1,py);g.stroke();g.fillText(dec(y,0),X0-12,py+10)}
+    g.textAlign="left";g.fillText("km/l",8,Y0-20);
+    const media=vals.reduce((s,y)=>s+y,0)/vals.length;
+    if(sel==="todos"){const bw=Math.min(130,(X1-X0)/n*.6);
+      pts.forEach((p,i)=>{const x=n===1?(X0+X1)/2:X0+(i+.5)*((X1-X0)/n);if(p.y!=null){const py=yv(p.y);g.fillStyle=OURO;g.beginPath();g.roundRect?g.roundRect(x-bw/2,py,bw,Y1-py,[10,10,0,0]):g.rect(x-bw/2,py,bw,Y1-py);g.fill();
+          g.fillStyle="#ECE7DC";g.font=`800 36px ${F}`;g.textAlign="center";g.fillText(dec(p.y,1),x,py-14)}
+        g.fillStyle="#BDB7AA";g.font=`700 32px ${F}`;g.textAlign="center";g.fillText(p.r,x,Y1+44);g.fillStyle="#E9B949";g.font=`600 30px ${F}`;g.fillText(R$(p.gasto),x,Y1+88)});g.textAlign="left"}
+    else{g.strokeStyle=OURO;g.lineWidth=5;g.lineJoin="round";g.beginPath();pts.forEach((p,i)=>{const x=xs(i),y=yv(p.y);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+      pts.forEach((p,i)=>{const x=xs(i),y=yv(p.y);g.fillStyle="#1b1714";g.strokeStyle=OURO;g.lineWidth=4;g.beginPath();g.arc(x,y,12,0,7);g.fill();g.stroke();
+        g.fillStyle="#ECE7DC";g.font=`800 34px ${F}`;g.textAlign="center";g.fillText(dec(p.y,1),x,y-24);g.fillStyle="#BDB7AA";g.font=`700 30px ${F}`;g.fillText(p.r,x,Y1+46)});g.textAlign="left"}
+    g.setLineDash([10,8]);g.strokeStyle="rgba(143,217,163,.85)";g.lineWidth=3;g.beginPath();g.moveTo(X0,yv(media));g.lineTo(X1,yv(media));g.stroke();g.setLineDash([]);   // a média do período
+    if(nota)nota.textContent=sel==="todos"?`Barras: média de km/l de cada mês (embaixo, o gasto do mês). Linha verde: média dos meses (${dec(media,1)} km/l).`
+      :`Pontos: km/l de cada abastecimento no mês. Linha verde: média (${dec(media,1)} km/l). O primeiro registro de todos não tem km/l (é o ponto de partida).`}
   function consumo(){const L=[...M.abs].sort((a,b)=>a.km-b.km);L.forEach((a,i)=>{a.kml=i>0&&a.km>L[i-1].km&&a.l>0?(a.km-L[i-1].km)/a.l:null});return L}
   // ---- a aba em três bolinhas: Documentos, Abastecimento e Manutenção (por km) ----
   const MAN=[["rev","🔧 Revisão"],["oleo","🛢️ Troca de óleo"],["pneu","🛞 Pneus"],["rel","⛓️ Relação / corrente"]];
-  let aberta=null,absEd=null;   // absEd: o abastecimento sendo editado
+  let aberta=null,absEd=null,absMes=null,absGrafAberto=false,absListaAberta=false;   // absMes: o mês escolhido no consumo ("todos" = todos os meses)   // absEd: o abastecimento sendo editado
   const kmAt=()=>M.abs.length?Math.max(...M.abs.map(a=>a.km)):null;
   const prox=k=>{const m=M.man||{};if(k==="rev")return +m.rev_km||null;const u=+m[k+"_ult"],n=+m[k+"_int"];return u>0&&n>0?u+n:null};
   const falta=k=>{const p=prox(k),a=kmAt();return p&&a!=null?p-a:null};
@@ -1782,6 +1809,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     s.textContent=n;s.hidden=!n;b.setAttribute("aria-label","Minha moto"+(n?`: ${n} ${n===1?"item precisa":"itens precisam"} de atenção`:""));return n}
   function desenha(){const L=consumo(),comK=L.filter(a=>a.kml!=null),mes=new Date().toISOString().slice(0,7),doMes=L.filter(a=>a.d.slice(0,7)===mes);
     const media=comK.length?comK.reduce((s,a)=>s+a.kml*a.l,0)/comK.reduce((s,a)=>s+a.l,0):null;M.man=M.man||{};M.moto=M.moto||{};
+    const MESES_AB=[...new Set(L.map(a=>a.d.slice(0,7)))].sort().reverse(),SEL_AB=absMes&&(absMes==="todos"||MESES_AB.includes(absMes))?absMes:(MESES_AB[0]||"todos");   // o filtro: começa no último mês com abastecimento
+    const LF=SEL_AB==="todos"?L:L.filter(a=>a.d.slice(0,7)===SEL_AB),comKF=LF.filter(a=>a.kml!=null),mediaF=comKF.length?comKF.reduce((s,a)=>s+a.kml*a.l,0)/comKF.reduce((s,a)=>s+a.l,0):null;
     const docAl=DOCS.filter(([k])=>M.docs[k]&&faltam(M.docs[k])<=30).length,docOk=DOCS.filter(([k])=>M.docs[k]).length;
     M.emg=M.emg||{};const E=M.emg,emgOk=!!(E.sangue||E.alerg||(E.c||[]).some(c=>c&&c.t));
     const fs=MAN.map(([k])=>falta(k)).filter(f=>f!=null),manMin=fs.length?Math.min(...fs):null,manAl=fs.filter(f=>f<=300).length,ka=kmAt(),mf=motoFotoLer();
@@ -1812,8 +1841,12 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
         <button type="button" id="abGps" aria-label="Usar a minha localização" style="flex:none;width:48px;border-radius:10px;border:1px solid rgba(236,231,220,.22);background:rgba(233,185,73,.12);font-size:20px">📍</button></span></label>
       <div class="litros" id="abL">Litros: ${AE?dec(AE.l,2)+" L":"–"}</div></div>
       <div class="qbts" style="margin-top:10px"><button class="qz" id="abS">${AE?"💾 Salvar alteração":"💾 Registrar abastecimento"}</button>${AE?'<button id="abCanc">Cancelar</button>':""}</div></div>
-      <div class="card"><h2>📊 Consumo</h2><div class="res-m"><div><b>${media?dec(media,1):"–"}</b><span>km/l (média)</span></div><div><b>${doMes.length?R$(doMes.reduce((s,a)=>s+a.v,0)):"–"}</b><span>gasto no mês</span></div><div><b>${L.length}</b><span>abastecimentos</span></div></div>
-      ${L.length?`<table class="tab-m"><thead><tr><th>Data</th><th>Valor</th><th>Litros</th><th>km/l</th><th></th></tr></thead><tbody>${[...L].reverse().map(a=>`<tr${a.id===absEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(a.d)}<br><small style="color:#8f887d">${nKm(a.km)} km · ${a.t||""}</small>${a.loc?`<br><small style="color:#BDB7AA">📍 ${es(a.loc)}</small>`:""}</td><td>${R$(a.v)}</td><td>${dec(a.l,2)}</td><td>${a.kml==null?'<small style="color:#8f887d">Primeiro registro</small>':"<b>"+dec(a.kml,1)+"</b>"}</td><td style="white-space:nowrap"><button data-ed="${a.id}" aria-label="Editar">✏️</button><button data-del="${a.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table>`:'<p class="nota" style="margin:0">Nenhum abastecimento ainda. O primeiro registro serve de ponto de partida para o km/l.</p>'}</div>`;
+      <div class="card"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><h2 style="flex:1;margin:0">📊 Consumo</h2>${MESES_AB.length?`<select id="abMes" aria-label="Mês" style="max-width:52%;padding:7px 9px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit">
+        <option value="todos"${SEL_AB==="todos"?" selected":""}>Todos os meses</option>${MESES_AB.map(m=>`<option value="${m}"${SEL_AB===m?" selected":""}>${MESES_N[+m.slice(5)-1]}/${m.slice(0,4)}</option>`).join("")}</select>`:""}</div>
+      <div class="res-m"><div><b>${mediaF?dec(mediaF,1):"–"}</b><span>km/l (média)</span></div><div><b>${LF.length?R$(LF.reduce((s,a)=>s+a.v,0)):"–"}</b><span>${SEL_AB==="todos"?"gasto total":"gasto no mês"}</span></div><div><b>${LF.length}</b><span>abastecimento${LF.length===1?"":"s"}</span></div></div>
+      ${LF.length>1||(SEL_AB==="todos"&&MESES_AB.length>1)?`<details class="abs-graf" id="abGraf"${absGrafAberto?" open":""} style="margin:0 0 12px;border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">📈 ${SEL_AB==="todos"?"Gráfico: média de cada mês":"Gráfico do consumo no mês"}</summary>
+        <canvas id="abCv" width="960" height="520" style="width:100%;height:auto;margin-top:10px"></canvas><p class="nota" id="abGrafNota" style="margin:6px 0 0"></p></details>`:""}
+      ${LF.length?`<details id="abLista"${absListaAberta||absEd!=null?" open":""} style="border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">📋 Abastecimentos (${LF.length})</summary><div style="margin-top:8px"><table class="tab-m"><thead><tr><th>Data</th><th>Valor</th><th>Litros</th><th>km/l</th><th></th></tr></thead><tbody>${[...LF].reverse().map(a=>`<tr${a.id===absEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(a.d)}<br><small style="color:#8f887d">${nKm(a.km)} km · ${a.t||""}</small>${a.loc?`<br><small style="color:#BDB7AA">📍 ${es(a.loc)}</small>`:""}</td><td>${R$(a.v)}</td><td>${dec(a.l,2)}</td><td>${a.kml==null?'<small style="color:#8f887d">Primeiro registro</small>':"<b>"+dec(a.kml,1)+"</b>"}</td><td style="white-space:nowrap"><button data-ed="${a.id}" aria-label="Editar">✏️</button><button data-del="${a.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table></div></details>`:'<p class="nota" style="margin:0">Nenhum abastecimento ainda. O primeiro registro serve de ponto de partida para o km/l.</p>'}</div>`;
     
     if(aberta==="via"){viaDesenha(C)}
     if(aberta==="man")C.innerHTML=`<div class="card"><h2>🔧 Manutenção</h2><p class="nota" style="margin:0 0 10px">Tudo por km. O app usa o odômetro do último abastecimento${ka!=null?` (<b>${nKm(ka)} km</b>)`:""} para mostrar quanto falta, e o ícone da Minha moto avisa quando faltar menos de 300 km.</p>
@@ -1832,6 +1865,9 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     v.querySelectorAll("[data-man]").forEach(i=>i.onchange=()=>{const n=parseInt(String(i.value).split(".").join(""),10);if(n>0)M.man[i.dataset.man]=n;else delete M.man[i.dataset.man];grava(M);desenha();atualizaBadge()});
     v.querySelectorAll("[data-doc]").forEach(i=>i.onchange=()=>{M.docs[i.dataset.doc]=i.value;grava(M);desenha();atualizaBadge()});
     
+    if(aberta==="abs"){{const sm=v.querySelector("#abMes");if(sm)sm.onchange=()=>{const y=scrollY;absMes=sm.value;desenha();scrollTo(0,y)}}
+      {const ld=v.querySelector("#abLista");if(ld)ld.addEventListener("toggle",()=>{absListaAberta=ld.open})}   // 📋 a lista lembra se ficou aberta
+      {const gd=v.querySelector("#abGraf");if(gd){const vai=()=>{if(gd.open)absGrafico(v.querySelector("#abCv"),v.querySelector("#abGrafNota"))};gd.addEventListener("toggle",()=>{absGrafAberto=gd.open;vai()});vai()}}}
     if(aberta==="abs"){const calc=()=>{const vv=num2(v.querySelector("#abV").value),pp=num2(v.querySelector("#abP").value);v.querySelector("#abL").textContent=vv>0&&pp>0?"Litros: "+dec(vv/pp,2)+" L":"Litros: –"};
       ["#abV","#abP"].forEach(q=>v.querySelector(q).addEventListener("input",calc));
       v.querySelector("#abS").onclick=()=>{const d=v.querySelector("#abD").value,km=parseInt(String(v.querySelector("#abK").value).split(".").join(""),10),vv=num2(v.querySelector("#abV").value),pp=num2(v.querySelector("#abP").value);
