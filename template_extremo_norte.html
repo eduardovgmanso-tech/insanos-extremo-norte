@@ -1009,8 +1009,8 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
   </section>
 
   <section class="painel so-geral js" id="anivBox" style="margin-top:22px">
-    <h2>Próximos aniversários</h2>
-    <p class="sub">Os 5 próximos, do mais perto para o mais longe, contando a partir de hoje.</p>
+    <h2 id="anivTit">Aniversários</h2>
+    <p class="sub">Todos os aniversariantes do mês (quem já fez aparece apagadinho) e, se faltar, os próximos dos meses seguintes.</p>
     <div class="anivs" id="anivs"></div>
   </section>
   <section class="painel js so-adm" id="evZap" hidden>
@@ -2841,16 +2841,19 @@ function proximosAniversarios(){alertaAniversarios();
   if($("pushBtn")&&!$("pushBtn").onclick){$("pushBtn").onclick=pushAtivar;$("pushAtivar2").onclick=pushAtivar;$("pushDesativar").onclick=pushDesativar;pushTela()}
   if(MODO==="individual")return;
   const hoje=new Date();hoje.setHours(0,0,0,0);
-  const lista=M.filter(m=>m.nasc).map(m=>{
+  const todos=M.filter(m=>m.nasc).map(m=>{
     const a=+m.nasc.slice(0,4),mm=+m.nasc.slice(5,7),dd=+m.nasc.slice(8,10);
     const alvo=ano=>{let d=new Date(ano,mm-1,dd);if(mm===2&&dd===29&&d.getMonth()!==1)d=new Date(ano,1,28);return d};
-    let prox=alvo(hoje.getFullYear());if(prox<hoje)prox=alvo(hoje.getFullYear()+1);
-    return {m,prox,dias:Math.round((prox-hoje)/864e5),faz:prox.getFullYear()-a};
-  }).sort((x,y)=>x.dias-y.dias||x.m.o-y.m.o).slice(0,5);
-  $("anivs").innerHTML=lista.length?lista.map(x=>`<div class="aniv-c ${x.dias===0?"hoje":""}" tabindex="0" data-nome="${esc(x.m.n)}">
+    const mesmo=mm===hoje.getMonth()+1;   // 🎂 do mês: conta a partir da data deste ano (pode ter passado)
+    let prox=alvo(hoje.getFullYear());if(prox<hoje&&!mesmo)prox=alvo(hoje.getFullYear()+1);
+    return {m,prox,mesmo,dias:Math.round((prox-hoje)/864e5),faz:prox.getFullYear()-a};
+  }).sort((x,y)=>x.dias-y.dias||x.m.o-y.m.o);
+  const doMes=todos.filter(x=>x.mesmo),falta=Math.max(0,5-doMes.filter(x=>x.dias>=0).length),lista=doMes.concat(todos.filter(x=>!x.mesmo).slice(0,falta));
+  {const tt_=$("anivTit");if(tt_)tt_.textContent=`Aniversários · ${["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][hoje.getMonth()]}${falta?" e os próximos":""}`}
+  $("anivs").innerHTML=lista.length?lista.map(x=>`<div class="aniv-c ${x.dias===0?"hoje":""}" tabindex="0" data-nome="${esc(x.m.n)}"${x.dias<0?' style="opacity:.45"':""}>
       <div class="d">${aniv(x.m)}</div><div class="n">${esc(x.m.n)}</div>
       <div class="i">Nº ${esc(x.m.num)} · faz ${x.faz} anos</div>
-      <span class="q">${x.dias===0?"Hoje":x.dias===1?"Amanhã":"em "+x.dias+" dias"}</span></div>`).join("")
+      <span class="q">${x.dias<0?(x.dias===-1?"Foi ontem":"Já foi"):x.dias===0?"Hoje":x.dias===1?"Amanhã":"em "+x.dias+" dias"}</span></div>`).join("")
     :'<div class="vazio">Nenhuma data de nascimento cadastrada.</div>';
 }
 // ---- lançamento de evento (só no ADM): gera um arquivo que o .bat importa para a planilha ----

@@ -1274,7 +1274,9 @@ proxDesenha();if(location.hash==="#eventos"){const x=document.getElementById("ev
   let ult=-1;const frase=n=>{let k;do{k=Math.floor(Math.random()*FR.length)}while(FR.length>1&&k===ult);ult=k;return FR[k].split("{n}").join(n)};
   const hoje=new Date();hoje.setHours(0,0,0,0);
   const dias=md=>{const [mm,dd]=md.split("-").map(Number);let d=new Date(hoje.getFullYear(),mm-1,dd);if(d<hoje)d=new Date(hoje.getFullYear()+1,mm-1,dd);return Math.round((d-hoje)/864e5)};
-  const L=(D.anivs||[]).map(a=>({...a,d:dias(a.md)})).sort((a,b)=>a.d-b.d).slice(0,5);
+  // 🎂 todos os aniversariantes do mês (quem já fez aparece apagadinho) e, se faltar, os próximos até completar 5 pela frente
+  const mesH=hoje.getMonth()+1,doMes=a=>+a.md.slice(0,2)===mesH,TODOS=(D.anivs||[]).map(a=>({...a,d:doMes(a)?Math.round((new Date(hoje.getFullYear(),mesH-1,+a.md.slice(3,5))-hoje)/864e5):dias(a.md)}));
+  const LM=TODOS.filter(doMes).sort((a,b)=>a.d-b.d),falta=Math.max(0,5-LM.filter(a=>a.d>=0).length),L=LM.concat(TODOS.filter(a=>!doMes(a)).sort((a,b)=>a.d-b.d).slice(0,falta));
   {const h=L.filter(a=>a.d===0);   // aniversário de irmão hoje: o app fica dourado, com a faixa de comemoração
     if(h.length){document.head.insertAdjacentHTML("beforeend",`<style>body.tema-aniv .fundo-video{filter:sepia(.85) saturate(2.3) hue-rotate(-8deg) brightness(.95)}
 body.tema-aniv::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(120% 55% at 50% 0%,rgba(233,185,73,.16),transparent 70%)}
@@ -1290,8 +1292,8 @@ body.tema-aniv h1,body.tema-aniv .painel h2,body.tema-aniv .card h2{color:#F1CF6
       const fb=document.getElementById("anivFxBt");if(fb)fb.onclick=()=>{const tb=document.querySelector('#tri [data-tri="anivC"]'),d=document.getElementById("anivC");
         if(tb&&!d.open)tb.click();else if(d)d.open=true;setTimeout(()=>{const pb=document.querySelector("#anivL [data-pb]");if(pb)pb.click()},120)}}}
   el.innerHTML=L.map((a,k)=>{const eu=a.n===D.n,dm=a.md.slice(3,5)+"/"+a.md.slice(0,2);
-    const qd=a.d===0?(eu?"🎉 Hoje é o seu dia!":"🎉 É hoje!"):a.d===1?"amanhã":`em ${a.d} dias`;
-    return `<div class="ev" style="flex-wrap:wrap${a.d===0?";background:rgba(233,185,73,.10);border-radius:12px;padding:10px":""}"><span>${dm}</span><b style="flex:1;font-weight:600">${es(a.n)}${eu?" (você)":""}</b>
+    const qd=a.d<0?(a.d===-1?"foi ontem":`já foi (há ${-a.d} dias)`):a.d===0?(eu?"🎉 Hoje é o seu dia!":"🎉 É hoje!"):a.d===1?"amanhã":`em ${a.d} dias`;
+    return `<div class="ev" style="flex-wrap:wrap${a.d===0?";background:rgba(233,185,73,.10);border-radius:12px;padding:10px":""}${a.d<0?";opacity:.5":""}"><span>${dm}</span><b style="flex:1;font-weight:600">${es(a.n)}${eu?" (você)":""}</b>
       <small class="nota" style="${a.d===0?"color:#E9B949;font-weight:700":""}">${qd}</small>
       ${a.d===0&&!eu&&a.tel?`<div class="qbts" style="width:100%;padding-left:54px;margin-top:6px"><button class="qz" data-pb="${k}">🎉 Mandar os parabéns</button></div>`:""}</div>`}).join("");
   {const r=document.getElementById("anivRes"),h=L.filter(a=>a.d===0),p=L.find(a=>a.d>0);
@@ -2259,7 +2261,7 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
             if x["dias"] <= 1 and tel:
                 x["tel"] = tel if tel.startswith("55") else "55" + tel
             anivs_lista.append(x)
-        anivs_lista = sorted(anivs_lista, key=lambda x: x["dias"])[:6]
+        anivs_lista = sorted(anivs_lista, key=lambda x: x["dias"])   # todos (apelido e dia/mês): o app mostra o mês inteiro e os próximos
     except Exception as e:
         print(f"Aviso: próximos aniversários não montados ({type(e).__name__}: {e}).")
     for i, m in enumerate(membros):
