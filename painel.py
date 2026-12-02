@@ -4028,6 +4028,8 @@ def main():
     col_ent = next((k for k, v in enumerate(cab_di) if _semac(v).startswith("entrada")), None)   # "Entrada no MC" (honrarias)
     col_div = next((k for k, v in enumerate(cab_di) if _semac(v).startswith("na divis")), None)          # "Na divisão desde"
     col_ls = next((k for k, v in enumerate(cab_di) if _semac(v).startswith("listas a partir")), None)    # "Listas a partir de"
+    col_pf = next((k for k, v in enumerate(cab_di) if _semac(v).startswith("pago por fora")), None)      # 💵 afastado que pagou o mês por fora
+    pago_fora = {}
     entradas, divs, listas_de = {}, {}, {}
     situ = {}          # apelido -> {"s": ativo|afastado|excluido, "desde": data, "linha": n, "d": Numero Lista, "grau": ...}
     ordem_di = []      # apelidos na ordem das linhas da aba
@@ -4074,6 +4076,9 @@ def main():
                             entradas[apelido.lower()] = datetime.date(a, int(mm.group(2)), int(mm.group(1))).isoformat()
                         except ValueError:
                             pass
+            if col_pf is not None and col_pf < len(r_full) and r_full[col_pf] not in (None, ""):
+                vpf = r_full[col_pf]
+                pago_fora[apelido.lower()] = f"{vpf:%m/%Y}" if isinstance(vpf, (datetime.date, datetime.datetime)) else texto(vpf)
             for col_x, dest_x in ((col_div, divs), (col_ls, listas_de)):   # 🗓️ na divisão desde e a partir de quando aparece nas listas
                 if col_x is not None and col_x < len(r_full) and r_full[col_x] not in (None, ""):
                     iso_x = iso_qualquer(r_full[col_x])
@@ -4288,6 +4293,9 @@ def main():
         sx = situ[ap]
         if sx["s"] == "afastado":
             AFASTADOS.append(info_afastamento(sx["apelido"], sx["desde"]))
+            _v = vencimento(datetime.date.today().year, datetime.date.today().month)
+            if f"{_v:%m/%Y}" in pago_fora.get(sx["apelido"].lower(), ""):
+                AFASTADOS[-1]["pg"] = True   # pagou a mensalidade deste mês por fora do app
 
     # 🗓️ antes da data "Listas a partir de", o irmão não conta (nem como falta) e não aparece nos eventos
     for i_, m_ in enumerate(membros):

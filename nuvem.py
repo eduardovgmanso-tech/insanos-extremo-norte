@@ -615,6 +615,18 @@ def _di_mapa(api, pid):
             break
     return aba, C, linhas, fim_tab, max(cab.values() or [1])
 
+def aplicar_afastado_pago(api, pid, d):
+    """💵 Afastado que pagou a mensalidade do mês por fora do app: coluna "Pago por fora" (MM/AAAA) da Dados Integrantes."""
+    aba, C, linhas, *_ = _di_mapa(api, pid)
+    col = _col_garantir(api, pid, aba, "Pago por fora", "pago por fora")
+    gr, feitos = [], []
+    for ap, mes in (d.get("status") or {}).items():
+        r = linhas.get(_sa(ap))
+        if r:
+            gr.append((f"'{aba}'!{_col(col)}{r}", mes or "")); feitos.append(f"{ap}: {'pago ' + mes if mes else 'desfeito'}")
+    _gravar(api, pid, gr)
+    return "Pago por fora: " + (", ".join(feitos) if feitos else "nada alterado")
+
 def _inserir_linha_di(api, pid, aba, sid, depois_de, ult_col):
     """Insere uma linha logo depois de 'depois_de' copiando as FÓRMULAS da linha de cima; devolve a linha nova."""
     nova = depois_de + 1
@@ -1847,6 +1859,8 @@ def processar_fila(api, pid):
                     print(f"Aviso: informações do evento não gravadas ({type(e).__name__}: {e}).")
             elif tp == "pagamento_manual":
                 res, sit = aplicar_pagamento(api, pid, d), "feito"
+            elif tp == "afastado_pago":
+                res, sit = aplicar_afastado_pago(api, pid, d), "feito"
             elif tp == "integrante":
                 res, sit = aplicar_integrante(api, pid, d), "feito"
             elif tp == "boletos_sistema":
@@ -1944,6 +1958,8 @@ def _resumo_item(d):
                      if str(v or "").strip().lower() in ("", "-") or (ins and str(v or "").strip().lower().startswith("n"))]
             ft = (" · Faltam: " + ", ".join(falta[:8]) + (f" e mais {len(falta) - 8}" if len(falta) > 8 else "")) if falta and len(falta) < len(marc) else ""
             return f"{d.get('aba') or 'Presenca'}: {d.get('evento', '')} ({dt}){pc}{ft}"
+        if tp == "afastado_pago":
+            return "Afastado: " + ", ".join(f"{k} {'pagou ' + v if v else '(desfeito)'}" for k, v in (d.get("status") or {}).items())
         if tp == "pagamento_manual":
             st = d.get("status") or {}
             ades = [k for k, v in st.items() if "ades" in _sa(str(v))]

@@ -2971,8 +2971,9 @@ function zapPc(arq,txt){if(document.querySelector(".zpc-cx"))return;const v=docu
     catch(e){relatarErro("Computador: copiar o flyer",e);st.textContent="Este navegador não deixou copiar a imagem. Use o Chrome ou o Edge atualizados."}};
   v.querySelector('[data-zc="t"]').onclick=async()=>{try{await navigator.clipboard.writeText(txt);st.textContent="✅ Lista copiada. Clique na legenda e aperte Ctrl+V."}catch(e){st.textContent="Não consegui copiar a lista."}}}
 // ---- 📤 "Mandar com o fly" (botão do aviso "Painel atualizado"): o fly e a lista prontos; um toque abre o compartilhar ----
-async function zapFlyAbrir(){let o=null;try{const c=await caches.open("insanos-zap"),r=await c.match("zapfly");if(r){o=await r.json();await c.delete("zapfly")}}catch(_){}
-  if(!o||!o.txt)return;const v=document.createElement("div");v.className="fa-veu";
+async function zapFlyAbrir(){if(document.querySelector(".fa-veu[data-zf]"))return;let o=null;try{const c=await caches.open("insanos-zap"),r=await c.match("zapfly");if(r){o=await r.json();await c.delete("zapfly")}}catch(_){}
+  if(!o||!o.txt||Date.now()-(o.ts||0)>36e5)return;   // o pedido vale por 1 hora (dá tempo de entrar com o código)
+  const v=document.createElement("div");v.className="fa-veu";v.dataset.zf="1";
   v.innerHTML=`<div class="fa-cx" role="dialog" aria-label="Mandar com o fly"><h3 style="margin:0 0 8px">📤 Mandar com o fly</h3>
     ${o.fly?`<img src="${esc(o.fly)}" alt="O fly" style="display:block;width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin-bottom:8px;background:#000">`:""}
     <div style="max-height:180px;overflow:auto;white-space:pre-wrap;font-size:13px;background:rgba(0,0,0,.35);border-radius:10px;padding:10px">${esc(o.txt)}</div>
@@ -2983,7 +2984,8 @@ async function zapFlyAbrir(){let o=null;try{const c=await caches.open("insanos-z
     if(arq&&!ehCelular()){zapPc(arq,o.txt);return}   // no computador: em dois passos
     if(arq&&navigator.canShare&&navigator.canShare({files:[arq]})){navigator.share({files:[arq],text:o.txt}).then(copia).catch(e=>{copia();if(!(e&&e.name==="AbortError"))window.open("https://api.whatsapp.com/send/?text="+encodeURIComponent(o.txt),"_blank")});return}
     copia();window.open("https://api.whatsapp.com/send/?text="+encodeURIComponent(o.txt),"_blank")}}
-if(location.hash==="#zapfly"){try{history.replaceState(null,"",location.pathname)}catch(_){}setTimeout(zapFlyAbrir,700)}
+if(location.hash==="#zapfly"){try{history.replaceState(null,"",location.pathname)}catch(_){}}
+setTimeout(zapFlyAbrir,700)   // 📤 sempre confere: se o app pediu o login antes (ou o aviso chegou com a tela de entrada aberta), o pedido continua guardado e abre depois de entrar
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.zapfly)zapFlyAbrir()});
 // ---- Presença: o Top 5 e o gráfico por integrante viram sanfonas (com uma linha de resumo); os aniversários vão para o Clube ----
 function sanfonasMontar(){if($("sanTop"))return;const top=document.querySelector(".painel.tops5"),it=$("secInt");if(!top||!it)return;
@@ -3177,11 +3179,14 @@ async function testeEnviar(p){
 function pagRegionalTexto(mencao){const c=window.PAG_CONT||{pago:0,aguard:0,aberto:0};
   const MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const v=(DADOS.pag||{}).venc,mes=v?MES[+String(v).slice(5,7)-1]:MES[new Date().getMonth()];
-  const ativos=c.pago+c.aguard+c.aberto,af=(DADOS.afastados||[]).length;
+  const pgAf=(DADOS.afastados||[]).filter(a=>a&&a.pg).length,af=(DADOS.afastados||[]).length-pgAf;   // 💵 afastado que pagou o mês: conta como ativo e pago
+  const pagos=c.pago+pgAf,ativos=pagos+c.aguard+c.aberto;
   const adm=M_FULL.find(m=>/^adm/i.test(cargoBase(m.c)));
   const div=`${DIV_NOME} - ${DIV_REG}`;
-  return `Situação Mensalidades\n${mes}\n${div}\n\nIntegrantes - ${ativos+af}\nAtivos - ${ativos}\nAfastados - ${af}\nPagos - ${c.pago}\nEm Compensação - ${c.aguard}\nNão Pagos - ${c.aberto}`+
+  return `Situação Mensalidades\n${mes}\n${div}\n\nIntegrantes - ${ativos+af}\nAtivos - ${ativos}\nAfastados - ${af}\nPagos - ${pagos}\nEm Compensação - ${c.aguard}\nNão Pagos - ${c.aberto}`+
     (mencao?`\n\n${mencao}`:"")+(adm?`\n\n${adm.n} - ${adm.c}\n${div}`:`\n\n${div}`)}
+function afMes(num){const v=(DADOS.pag||{}).venc||new Date().toISOString().slice(0,10),m=+String(v).slice(5,7);
+  return num?`${String(m).padStart(2,"0")}/${String(v).slice(0,4)}`:["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][m-1]}
 function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remove();
   let men="";try{men=localStorage.getItem("reg_mencao")||""}catch(_){}if(!men)men=DADOS.reg_adm||"";
   v=document.createElement("div");v.id="folhaAt";v.className="fa-veu";
@@ -3189,6 +3194,9 @@ function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remo
     <label style="display:block;font-size:13px;color:var(--osso2);margin-bottom:4px">Menção do regional</label>
     <input id="regMen" value="${esc(men)}" placeholder="@Nome - Nome - Regional ADM - SP3" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;margin-bottom:10px">
     <pre id="regTx" style="white-space:pre-wrap;margin:0 0 12px;padding:12px;border-radius:12px;background:rgba(236,231,220,.05);font:14px/1.45 Barlow,sans-serif"></pre>
+    ${(DADOS.afastados||[]).length?`<div id="regAf" style="margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(236,231,220,.15)"><b style="display:block;margin-bottom:6px">⏸️ Afastados</b>
+      ${(DADOS.afastados||[]).map(a=>`<label style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px"><input type="checkbox" data-regpg="${esc(a.n)}"${a.pg?" checked":""} style="width:20px;height:20px"><span><b>${esc(a.n)}</b> pagou ${afMes()}</span></label>`).join("")}
+      <small class="nota" id="regAfNota">Marcado: ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).</small></div>`:""}
     <button type="button" class="fa-it" id="regCop"><span class="fa-ico">📋</span><span><b>Copiar a mensagem</b><small>Para colar no grupo do regional</small></span></button>
     <button type="button" class="fa-it" id="regZap"><span class="fa-ico">📲</span><span><b>Abrir no WhatsApp</b><small>Com a mensagem pronta</small></span></button>
     <button type="button" class="fa-it" id="regFly"><span class="fa-ico">📸</span><span><b>Gerar fly de pagamentos</b><small>A imagem com a lista e o código para o regional fazer a leitura</small></span></button>
@@ -3200,6 +3208,12 @@ function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remo
   document.getElementById("regCop").onclick=async e=>{const b=e.currentTarget.querySelector("b");try{await navigator.clipboard.writeText(tx());b.textContent="✅ Copiada: cole no grupo"}catch(_){alert(tx())}};
   document.getElementById("regZap").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(tx()),"_blank");
   document.getElementById("regFly").onclick=()=>{v.remove();const b=$("pagImg");if(b)b.click()};
+  v.querySelectorAll("[data-regpg]").forEach(ck=>ck.onchange=async()=>{const n=ck.dataset.regpg,a=(DADOS.afastados||[]).find(x=>x.n===n);if(!a)return;
+    a.pg=ck.checked;atual();const nt=document.getElementById("regAfNota");nt.textContent="⏳ Salvando…";   // 💵 grava na planilha (coluna "Pago por fora")
+    let ok=false;try{const N=DADOS.nuvem;let quem="";try{quem=sessionStorage.getItem("painel_email")||""}catch(_){}   // envio sem alerta (é só um ✓)
+      if(N&&N.url){const r=await fetch(N.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:N.chave,quem,dados:{tipo:"afastado_pago",versao:1,status:{[n]:ck.checked?afMes(1):""},criado:new Date().toISOString()}})});
+        ok=!!(await r.json().catch(()=>({}))).ok}}catch(_){}
+    nt.textContent=ok?"✅ Salvo. Marcado: ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).":"⚠️ Não consegui salvar agora: a mensagem já está certa, mas tente marcar de novo mais tarde."});
   v.onclick=e=>{if(e.target===v||e.target.closest(".fa-fechar"))v.remove()}}
 // ---- Honrarias › Pin Caveira: pelo ano de entrada no MC (entregue no começo do ano em que completa 3, 6 ou 9 anos)
 const PINS=[["caveira","Pin Caveira","até 3 anos"],["bronze","Pin Bronze","3 anos"],["prata","Pin Prata","6 anos"],["ouro","Pin Ouro","9 anos"]];
