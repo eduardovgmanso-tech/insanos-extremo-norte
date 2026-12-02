@@ -380,6 +380,8 @@ body:has(.fa-veu) .seta-tela,body:has(.sosm-veu) .seta-tela,body:has(.selm) .set
 .q3.sos{background:#c62828;border-color:#c62828;color:#fff}.q3.sos b{font-family:"Big Shoulders Display",Impact,sans-serif;font-size:26px;line-height:1;letter-spacing:1px}.q3.sos span{font-size:10.5px;font-weight:700;opacity:.92}
 .fa-veu{position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center}
 .fa-cx{background:#1b1714;color:var(--osso);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--ouro)}
+.fa-cx{max-height:calc(100dvh - 24px);max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box}   /* folha mais alta que a tela: rola por dentro (antes, o topo sumia e nada rolava) */
+@supports (height:100dvh){.fa-cx{max-height:calc(100dvh - 24px)}}
 .fa-cx h3{margin:0 0 10px;font-size:19px}
 .fa-it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:14px;border:1px solid rgba(236,231,220,.14);background:rgba(236,231,220,.05);color:var(--osso);text-decoration:none;font:inherit;cursor:pointer}
 .fa-it b{display:block;font-size:16px}.fa-it small{display:block;color:var(--osso2);font-size:13px}
