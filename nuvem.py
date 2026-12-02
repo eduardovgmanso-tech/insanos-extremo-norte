@@ -623,9 +623,25 @@ def aplicar_afastado_pago(api, pid, d):
     for ap, mes in (d.get("status") or {}).items():
         r = linhas.get(_sa(ap))
         if r:
-            gr.append((f"'{aba}'!{_col(col)}{r}", mes or "")); feitos.append(f"{ap}: {'pago ' + mes if mes else 'desfeito'}")
+            gr.append((f"'{aba}'!{_col(col)}{r}", ("'" + mes) if mes else "")); feitos.append(f"{ap}: {'pago ' + mes if mes else 'desfeito'}")
     _gravar(api, pid, gr)
     return "Pago por fora: " + (", ".join(feitos) if feitos else "nada alterado")
+
+def afastado_pago_inicial(api, pid):
+    """Só uma vez (pedido do comando em 02/12/2026): o afastado de dezembro/2026 já consta como "pagou por fora"."""
+    if datetime.date.today() > datetime.date(2026, 12, 31) or _json_ler("afpg_inicial.json", {}).get("feito"):
+        return
+    aba, C, linhas, *_ = _di_mapa(api, pid)
+    v = _ler(api, pid, f"'{aba}'!A1:AN400")
+    col = _col_garantir(api, pid, aba, "Pago por fora", "pago por fora")
+    gr = []
+    for r, row in enumerate(v[1:], start=2):
+        row = list(row) + [""] * 45
+        ap = str(row[1]).strip()
+        if ap and C.get("sit") and _sa(row[C["sit"] - 1]).startswith("afast") and str(row[col - 1]).strip() in ("", "None"):
+            gr.append((f"'{aba}'!{_col(col)}{r}", "'12/2026")); print(f"Afastado {ap}: marcado como pago por fora em 12/2026 (marcação inicial).")
+    _gravar(api, pid, gr)
+    _json_gravar("afpg_inicial.json", {"feito": True})
 
 def _inserir_linha_di(api, pid, aba, sid, depois_de, ult_col):
     """Insere uma linha logo depois de 'depois_de' copiando as FÓRMULAS da linha de cima; devolve a linha nova."""
@@ -1981,7 +1997,7 @@ def _resumo_item(d):
 #  os arquivos de estado do painel ficam guardados na aba escondida "_estado" da planilha
 # ---------------------------------------------------------------------
 FLYS_APAGAR = set()   # flys de eventos excluídos (saem do site na publicação)
-ESTADO = ["pagos_ciclo.json", "clima_cache.json", "incentivos.json", "avisos_vistos.json", "fly_indice.json", "geo_cache.json", "pagamentos_verificacao.json", "pagamentos_manual.json", "pagamentos_antecipados.json", "adm_extra.json", "visitantes.json", "lembretes_enviados.json", "rsvp.json", "Lancamentos/notificacoes_enviadas.json", "Lancamentos/ultima_fila.json",
+ESTADO = ["pagos_ciclo.json", "afpg_inicial.json", "clima_cache.json", "incentivos.json", "avisos_vistos.json", "fly_indice.json", "geo_cache.json", "pagamentos_verificacao.json", "pagamentos_manual.json", "pagamentos_antecipados.json", "adm_extra.json", "visitantes.json", "lembretes_enviados.json", "rsvp.json", "Lancamentos/notificacoes_enviadas.json", "Lancamentos/ultima_fila.json",
           "Lancamentos/ultima_alteracao.json"]
 
 def _aba_estado(api, pid):
@@ -2247,6 +2263,10 @@ def main():
     _tempo("carregar a memória (_estado)")
     migrar_entradas(api, planilha_id)
     resumo_fila = processar_fila(api, planilha_id)
+    try:
+        afastado_pago_inicial(api, planilha_id)
+    except Exception as e:
+        print(f"Aviso: marcação inicial do afastado não feita ({type(e).__name__}: {e}).")
     try:
         fechar_insights(api, planilha_id)   # 💬 os brancos dos insights anteriores viram NÃO
     except Exception as e:

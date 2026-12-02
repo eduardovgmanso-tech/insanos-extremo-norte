@@ -4047,7 +4047,7 @@ def main():
                 dd = dd.date()
             situ[apelido.lower()] = {"s": "afastado" if sv.startswith("afast") else "excluido" if sv.startswith("exclu") else "ativo",
                                      "desde": dd if isinstance(dd, datetime.date) else None, "linha": n_linha,
-                                     "d": r[3], "grau": str(r[4]) if r[4] is not None else "", "apelido": apelido}
+                                     "d": r[3], "grau": str(r[4]) if r[4] is not None else "", "apelido": apelido, "cargo": texto(r[2])}
             ordem_di.append(apelido.lower())
         if apelido and apelido.lower() not in info:
             num = r[0]
@@ -4078,6 +4078,8 @@ def main():
                             pass
             if col_pf is not None and col_pf < len(r_full) and r_full[col_pf] not in (None, ""):
                 vpf = r_full[col_pf]
+                if isinstance(vpf, (int, float)) and 20000 < vpf < 80000:   # o Google transformou "12/2026" em data (número de série)
+                    vpf = datetime.date(1899, 12, 30) + datetime.timedelta(days=int(vpf))
                 pago_fora[apelido.lower()] = f"{vpf:%m/%Y}" if isinstance(vpf, (datetime.date, datetime.datetime)) else texto(vpf)
             for col_x, dest_x in ((col_div, divs), (col_ls, listas_de)):   # 🗓️ na divisão desde e a partir de quando aparece nas listas
                 if col_x is not None and col_x < len(r_full) and r_full[col_x] not in (None, ""):
@@ -4293,6 +4295,7 @@ def main():
         sx = situ[ap]
         if sx["s"] == "afastado":
             AFASTADOS.append(info_afastamento(sx["apelido"], sx["desde"]))
+            AFASTADOS[-1].update({"c": sx.get("cargo", ""), "gr": str(sx.get("grau", "")).strip()})   # para a lista paralela do regional
             _v = vencimento(datetime.date.today().year, datetime.date.today().month)
             if f"{_v:%m/%Y}" in pago_fora.get(sx["apelido"].lower(), ""):
                 AFASTADOS[-1]["pg"] = True   # pagou a mensalidade deste mês por fora do app

@@ -3187,7 +3187,10 @@ function pagRegionalTexto(mencao){const c=window.PAG_CONT||{pago:0,aguard:0,aber
     (mencao?`\n\n${mencao}`:"")+(adm?`\n\n${adm.n} - ${adm.c}\n${div}`:`\n\n${div}`)}
 function afMes(num){const v=(DADOS.pag||{}).venc||new Date().toISOString().slice(0,10),m=+String(v).slice(5,7);
   return num?`${String(m).padStart(2,"0")}/${String(v).slice(0,4)}`:["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][m-1]}
-function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remove();
+function afLocal(n,pg){try{const k="afpg_"+afMes(1),o=JSON.parse(localStorage.getItem(k)||"{}");o[n]={pg,ts:Date.now()};localStorage.setItem(k,JSON.stringify(o))}catch(_){}}
+function afAplicaLocal(){try{const o=JSON.parse(localStorage.getItem("afpg_"+afMes(1))||"{}");   // a marcação feita neste celular vale até a nuvem confirmar (uns minutos)
+  (DADOS.afastados||[]).forEach(a=>{const x=o[a.n];if(!x)return;if(!!a.pg===x.pg||Date.now()-x.ts>2*864e5){delete o[a.n];return}a.pg=x.pg});localStorage.setItem("afpg_"+afMes(1),JSON.stringify(o))}catch(_){}}
+function pagRegionalAbrir(){afAplicaLocal();let v=document.getElementById("folhaAt");if(v)v.remove();
   let men="";try{men=localStorage.getItem("reg_mencao")||""}catch(_){}if(!men)men=DADOS.reg_adm||"";
   v=document.createElement("div");v.id="folhaAt";v.className="fa-veu";
   v.innerHTML=`<div class="fa-cx" role="dialog" aria-modal="true" aria-label="Regional"><h3>📊 Situação para o regional</h3>
@@ -3195,8 +3198,7 @@ function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remo
     <input id="regMen" value="${esc(men)}" placeholder="@Nome - Nome - Regional ADM - SP3" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;margin-bottom:10px">
     <pre id="regTx" style="white-space:pre-wrap;margin:0 0 12px;padding:12px;border-radius:12px;background:rgba(236,231,220,.05);font:14px/1.45 Barlow,sans-serif"></pre>
     ${(DADOS.afastados||[]).length?`<div id="regAf" style="margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(236,231,220,.15)"><b style="display:block;margin-bottom:6px">⏸️ Afastados</b>
-      ${(DADOS.afastados||[]).map(a=>`<label style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px"><input type="checkbox" data-regpg="${esc(a.n)}"${a.pg?" checked":""} style="width:20px;height:20px"><span><b>${esc(a.n)}</b> pagou ${afMes()}</span></label>`).join("")}
-      <small class="nota" id="regAfNota">Marcado: ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).</small></div>`:""}
+      <div id="regAfL"></div><div id="regPar"></div><small class="nota" id="regAfNota">Marcado: ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).</small></div>`:""}
     <button type="button" class="fa-it" id="regCop"><span class="fa-ico">📋</span><span><b>Copiar a mensagem</b><small>Para colar no grupo do regional</small></span></button>
     <button type="button" class="fa-it" id="regZap"><span class="fa-ico">📲</span><span><b>Abrir no WhatsApp</b><small>Com a mensagem pronta</small></span></button>
     <button type="button" class="fa-it" id="regFly"><span class="fa-ico">📸</span><span><b>Gerar fly de pagamentos</b><small>A imagem com a lista e o código para o regional fazer a leitura</small></span></button>
@@ -3208,12 +3210,34 @@ function pagRegionalAbrir(){let v=document.getElementById("folhaAt");if(v)v.remo
   document.getElementById("regCop").onclick=async e=>{const b=e.currentTarget.querySelector("b");try{await navigator.clipboard.writeText(tx());b.textContent="✅ Copiada: cole no grupo"}catch(_){alert(tx())}};
   document.getElementById("regZap").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(tx()),"_blank");
   document.getElementById("regFly").onclick=()=>{v.remove();const b=$("pagImg");if(b)b.click()};
-  v.querySelectorAll("[data-regpg]").forEach(ck=>ck.onchange=async()=>{const n=ck.dataset.regpg,a=(DADOS.afastados||[]).find(x=>x.n===n);if(!a)return;
-    a.pg=ck.checked;atual();const nt=document.getElementById("regAfNota");nt.textContent="⏳ Salvando…";   // 💵 grava na planilha (coluna "Pago por fora")
+  const afL=()=>{const L=document.getElementById("regAfL");if(!L)return;   // ✓ uma vez por mês: marcado, vira "pagou · Desfazer"
+    L.innerHTML=(DADOS.afastados||[]).map(a=>a.pg?`<div style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px;flex-wrap:wrap"><span>✅ <b>${esc(a.n)}</b> pagou ${afMes()}</span>
+        <button type="button" data-regdesf="${esc(a.n)}" style="background:none;border:1px solid rgba(236,231,220,.3);color:inherit;border-radius:999px;padding:4px 12px;font:inherit;font-size:13px">↩️ Desfazer</button></div>`
+      :`<label style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px"><input type="checkbox" data-regpg="${esc(a.n)}" style="width:20px;height:20px"><span><b>${esc(a.n)}</b> pagou ${afMes()}</span></label>`).join("");
+    L.querySelectorAll("[data-regpg]").forEach(ck=>ck.onchange=()=>afMarcar(ck.dataset.regpg,true));
+    const R=document.getElementById("regPar"),pg=(DADOS.afastados||[]).filter(a=>a.pg);   // 📋 a lista paralela (a oficial com ele como pago)
+    if(R){if(!pg.length){R.innerHTML="";return}let pos={};try{pos=JSON.parse(localStorage.getItem("afpos_"+afMes(1))||"{}")}catch(_){}
+      const ord=[...M].sort((a,b)=>a.o-b.o).filter(m=>grupoDe(m)!=="Comando");   // posições fora do comando
+      pg.forEach(a=>{if(!pos[a.n]||!ord.some(m=>m.n===pos[a.n])){const g=ord.filter(m=>grupoDe(m)===grupoDe({c:a.c}));pos[a.n]=(g.length?g[g.length-1]:ord[ord.length-1]).n}});   // padrão: no fim do grau dele
+      R.innerHTML=`<div style="margin:8px 0 6px;padding:10px;border-radius:10px;background:rgba(236,231,220,.05)"><b style="display:block;margin-bottom:6px">📋 Lista de pagamentos com ${pg.length>1?"eles":"ele"}</b>
+        ${pg.map(a=>`<label style="display:block;font-size:14px;margin-bottom:8px">Onde ${esc(a.n)} entra na lista<select data-regpos="${esc(a.n)}" style="display:block;width:100%;margin-top:4px;padding:9px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit">
+          ${ord.map(m=>`<option value="${esc(m.n)}"${pos[a.n]===m.n?" selected":""}>depois de ${esc(String(m.lg||"").trim())} ${esc(m.n)}</option>`).join("")}</select></label>`).join("")}
+        <div class="qbts" style="flex-wrap:wrap"><button type="button" class="btn zap" id="regParCop">📋 Copiar a lista</button><button type="button" class="btn" id="regParZap">📲 Abrir no WhatsApp</button><button type="button" class="btn" id="regParVer">👁️ Ver</button></div>
+        <pre id="regParTx" hidden style="white-space:pre-wrap;max-height:40vh;overflow:auto;margin:8px 0 0;padding:10px;border-radius:10px;background:rgba(0,0,0,.35);font:13px/1.45 Barlow,sans-serif"></pre>
+        <small class="nota">A lista oficial não muda: esta é só para mandar ao regional.</small></div>`;
+      const txt=()=>pagMsgParalela(pos),pre=R.querySelector("#regParTx");
+      R.querySelectorAll("[data-regpos]").forEach(sel=>sel.onchange=()=>{pos[sel.dataset.regpos]=sel.value;try{localStorage.setItem("afpos_"+afMes(1),JSON.stringify(pos))}catch(_){}if(!pre.hidden)pre.textContent=txt()});
+      R.querySelector("#regParVer").onclick=()=>{pre.hidden=!pre.hidden;if(!pre.hidden)pre.textContent=txt()};
+      R.querySelector("#regParCop").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(txt());b.textContent="✅ Copiada"}catch(_){pre.hidden=false;pre.textContent=txt()}};
+      R.querySelector("#regParZap").onclick=()=>window.open("https://api.whatsapp.com/send/?text="+encodeURIComponent(txt()),"_blank")}
+    L.querySelectorAll("[data-regdesf]").forEach(b=>b.onclick=()=>{if(confirm(`Desfazer? ${b.dataset.regdesf} volta a contar como afastado na mensagem.`))afMarcar(b.dataset.regdesf,false)})};
+  afL();
+  const afMarcar=async(n,pg)=>{const a=(DADOS.afastados||[]).find(x=>x.n===n);if(!a)return;const ck={checked:pg};
+    a.pg=pg;afLocal(n,pg);atual();afL();const nt=document.getElementById("regAfNota");nt.textContent="⏳ Salvando…";   // 💵 grava na planilha (coluna "Pago por fora")
     let ok=false;try{const N=DADOS.nuvem;let quem="";try{quem=sessionStorage.getItem("painel_email")||""}catch(_){}   // envio sem alerta (é só um ✓)
       if(N&&N.url){const r=await fetch(N.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:N.chave,quem,dados:{tipo:"afastado_pago",versao:1,status:{[n]:ck.checked?afMes(1):""},criado:new Date().toISOString()}})});
         ok=!!(await r.json().catch(()=>({}))).ok}}catch(_){}
-    nt.textContent=ok?"✅ Salvo. Marcado: ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).":"⚠️ Não consegui salvar agora: a mensagem já está certa, mas tente marcar de novo mais tarde."});
+    nt.textContent=ok?(pg?"✅ Salvo. Ele sai dos afastados e conta como ativo e pago nesta mensagem (só neste mês).":"↩️ Desfeito. Ele volta a contar como afastado."):"⚠️ Não consegui salvar agora: tente de novo mais tarde."};
   v.onclick=e=>{if(e.target===v||e.target.closest(".fa-fechar"))v.remove()}}
 // ---- Honrarias › Pin Caveira: pelo ano de entrada no MC (entregue no começo do ano em que completa 3, 6 ou 9 anos)
 const PINS=[["caveira","Pin Caveira","até 3 anos"],["bronze","Pin Bronze","3 anos"],["prata","Pin Prata","6 anos"],["ouro","Pin Ouro","9 anos"]];
@@ -3452,6 +3476,20 @@ function pagAdesMes(){const v=String((DADOS.pag||{}).venc||"");return v.length>=
 function pagAdesao(n){return /ades/i.test(pagStatus(n))}
 // mensagem para o comando: cabeçalho e final vêm da aba Pagamentos; a lista de irmãos e o total são montados aqui,
 // sempre na ordem da hierarquia (não depende da ordem das linhas na planilha)
+function pagMsgParalela(pos){const A=(DADOS.afastados||[]).filter(a=>a&&a.pg);if(!A.length)return pagMsgLocal();
+  const P=DADOS.pag;const linhas=String(P.msg||"").split("\n"),ehIrmao=l=>/^\s*\d{1,2}\.\s/.test(l),i0=linhas.findIndex(ehIrmao);if(i0<0)return pagMsgLocal();
+  let i1=i0;linhas.forEach((l,i)=>{if(ehIrmao(l))i1=i});
+  const pagoAgora=n=>pagAdesao(n)||(pagTravado(n)&&!(n in pagPend));
+  let ord=[...M].sort((a,b)=>a.o-b.o).map(m=>({...m,pago:pagoAgora(m.n),comp:/aguard/i.test(pagStatus(m.n))}));
+  A.forEach(a=>{const depois=(pos||{})[a.n];let k=depois?ord.findIndex(m=>m.n===depois):-1;if(k<0)k=ord.length-1;   // entra logo depois do irmão escolhido
+    ord.splice(k+1,0,{n:a.n,c:ord[k].c,af:1,pago:true,grauX:a.gr})});   // fica no bloco do irmão de cima (onde foi escolhido)
+  const rom=m=>{const g=String(m.lg||"").replace(/^\s*\d+\.\s*/,"").trim();return m.af?(m.grauX||String(ord[Math.max(0,ord.indexOf(m)-1)].lg||"").replace(/^\s*\d+\.\s*/,"").trim()):g};
+  ord.forEach((m,i)=>{m.lg=`${String(i+1).padStart(2,"0")}. ${rom(m)} `});   // renumera a lista com ele dentro
+  const rot=m=>{const lg=String(m.lg||"").replace(/\s+$/,"");return grupoDe(m)==="Comando"?`${m.lg} - ${m.c} ${m.n}`:`${lg} - ${m.n}`};
+  const blocos=blocosPorGrau(ord).map(b=>b.map(m=>rot(m)+(m.pago?"🏦":m.comp?"⏰":"")).join("\n"));
+  const pagos=ord.filter(m=>m.pago).length,pct=ord.length?Math.round(pagos*100/ord.length):0;
+  const fim=linhas.slice(i1+1).map(l=>l.replace(/(Total de pagamentos efetuados:\s*)\d+(\.?)/i,`$1${pagos}$2`).replace(/representa\s*\d+%/i,`representa ${pct}%`));
+  return zapFormatar([...linhas.slice(0,i0),blocos.join(ENTRE_GRAUS),...fim].join("\n"))}
 function pagMsgLocal(){const P=DADOS.pag;const linhas=String(P.msg||"").split("\n");
   const ehIrmao=l=>/^\s*\d{1,2}\.\s/.test(l);
   const i0=linhas.findIndex(ehIrmao);if(i0<0)return P.msg||"";
