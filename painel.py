@@ -1801,6 +1801,17 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
   function consumo(){const L=[...M.abs].sort((a,b)=>a.km-b.km);L.forEach((a,i)=>{a.kml=i>0&&a.km>L[i-1].km&&a.l>0?(a.km-L[i-1].km)/a.l:null});return L}
   // ---- a aba em três bolinhas: Documentos, Abastecimento e Manutenção (por km) ----
   const MAN=[["rev","🔧 Revisão"],["oleo","🛢️ Troca de óleo"],["pneu","🛞 Pneus"],["rel","⛓️ Relação / corrente"]];
+  const PAGA={premmia:{n:"Premmia",rede:"postos BR",pkg:"br.com.petrobras.br.ma02",ios:"1299170535",loc:"Posto BR"},shell:{n:"Shell Box",rede:"postos Shell",pkg:"com.raizen.acelera",ios:"1037433060",loc:"Posto Shell"}};
+  const pagaAbrir=k=>{const a=PAGA[k],play=`https://play.google.com/store/apps/details?id=${a.pkg}`,ua=navigator.userAgent;
+    if(/Android/i.test(ua))location.href=`intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${a.pkg};S.browser_fallback_url=${encodeURIComponent(play)};end`;
+    else if(/iPhone|iPad|iPod/i.test(ua))location.href=`https://apps.apple.com/br/app/id${a.ios}`;else window.open(play,"_blank")};
+  let absVolta=null;   // voltou do app do posto: o registro já vem meio preenchido
+  const pagaVolta=()=>{if(document.visibilityState!=="visible")return;let o=null;try{o=JSON.parse(localStorage.getItem("ab_pag")||"null")}catch(_){}
+    if(!o||Date.now()-o.ts<4000)return;try{localStorage.removeItem("ab_pag")}catch(_){}if(Date.now()-o.ts>3*36e5)return;
+    absVolta=o.k;absEd=null;const t=document.querySelector('.nav-m [data-aba="moto"]');if(t&&t.getAttribute("aria-pressed")!=="true")t.click();
+    setTimeout(()=>{if(absVolta){if(aberta!=="abs"){const b=document.querySelector('[data-bol="abs"]');if(b)b.click()}else desenha()}   // só se a troca de aba ainda não desenhou
+      setTimeout(()=>{const f=document.getElementById("abD");if(f)f.closest(".card").scrollIntoView({behavior:"smooth",block:"start"})},250)},300)};
+  document.addEventListener("visibilitychange",pagaVolta);setTimeout(pagaVolta,1500);
   let aberta=null,absEd=null,absMes=null,absGrafAberto=false,absListaAberta=false;   // absMes: o mês escolhido no consumo ("todos" = todos os meses)   // absEd: o abastecimento sendo editado
   const kmAt=()=>M.abs.length?Math.max(...M.abs.map(a=>a.km)):null;
   const prox=k=>{const m=M.man||{};if(k==="rev")return +m.rev_km||null;const u=+m[k+"_ult"],n=+m[k+"_int"];return u>0&&n>0?u+n:null};
@@ -1833,7 +1844,9 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       ${DOCS.map(([k,r])=>{const d=M.docs[k]||"",f=d?faltam(d):null,cr=f==null?"#BDB7AA":f<0?"#E26D6B":f<=30?"#E9B949":"#8FD9A3";
         return `<div class="doc"><b>${r}</b><input type="date" data-doc="${k}" value="${d}"><small style="color:${cr}">${f==null?"–":f<0?"vencido":f===0?"vence hoje":"em "+f+" dias"}</small></div>`}).join("")}</div>`;
     const AE=absEd!=null?M.abs.find(a=>a.id===absEd):null,fv=n=>n==null||n===""?"":String(Number(n).toFixed(2)).replace(".",",");
-    if(aberta==="abs")C.innerHTML=`<div class="card"${AE?' style="border-color:#E9B949"':""}><h2>${AE?"✏️ Editar abastecimento":"⛽ Novo abastecimento"}</h2><div class="mf">
+    const PG_ORD=Object.keys(PAGA).sort((a,b)=>(b===(M.moto||{}).pagApp)-(a===(M.moto||{}).pagApp));   // o último app usado vem primeiro
+    if(aberta==="abs")C.innerHTML=(AE?"":`<div class="card"><h2>💳 Pagar o abastecimento</h2><p class="nota" style="margin:0 0 10px">Abre o app da rede do posto para pagar na bomba (cartão, PIX ou carteira digital). Depois, é só voltar aqui: o registro já vem meio preenchido.</p>
+      <div class="qbts" style="flex-wrap:wrap">${PG_ORD.map((k,i)=>`<button type="button"${i===0?' class="qz"':""} data-paga="${k}">⛽ ${PAGA[k].n} <small style="font-weight:500;opacity:.8">(${PAGA[k].rede})</small></button>`).join("")}</div></div>`)+`<div class="card"${AE?' style="border-color:#E9B949"':""}><h2>${AE?"✏️ Editar abastecimento":"⛽ Novo abastecimento"}</h2><div class="mf">
       <label>Data<input type="date" id="abD" value="${AE?AE.d:new Date().toISOString().slice(0,10)}"></label>
       <label>Odômetro (km)<input type="text" inputmode="numeric" id="abK" placeholder="${ka!=null?"Último: "+nKm(ka):"Ex.: 23450"}" value="${AE?AE.km:""}"></label>
       <label>Valor total (R$)<input type="text" inputmode="decimal" id="abV" placeholder="Ex.: 85,00" value="${AE?fv(AE.v):""}"></label>
@@ -1870,6 +1883,12 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     if(aberta==="abs"){{const sm=v.querySelector("#abMes");if(sm)sm.onchange=()=>{const y=scrollY;absMes=sm.value;desenha();scrollTo(0,y)}}
       {const ld=v.querySelector("#abLista");if(ld)ld.addEventListener("toggle",()=>{absListaAberta=ld.open})}   // 📋 a lista lembra se ficou aberta
       {const gd=v.querySelector("#abGraf");if(gd){const vai=()=>{if(gd.open)absGrafico(v.querySelector("#abCv"),v.querySelector("#abGrafNota"))};gd.addEventListener("toggle",()=>{absGrafAberto=gd.open;vai()});vai()}}}
+    if(aberta==="abs"){v.querySelectorAll("[data-paga]").forEach(b=>b.onclick=()=>{const k=b.dataset.paga;M.moto=M.moto||{};M.moto.pagApp=k;grava(M);
+        try{localStorage.setItem("ab_pag",JSON.stringify({k,ts:Date.now()}))}catch(_){}pagaAbrir(k)});
+      if(absVolta&&PAGA[absVolta]){const a=PAGA[absVolta],ult=consumo().slice(-1)[0],f=v.querySelector("#abD");absVolta=null;
+        if(f){const cd=f.closest(".card");cd.style.borderColor="#3FAE6A";cd.querySelector("h2").insertAdjacentHTML("afterend",`<p class="nota" style="margin:-4px 0 10px;color:#7fd89f">💳 Pagou no ${a.n}? Complete o odômetro e o valor e toque em Registrar.</p>`);
+          if(ult){v.querySelector("#abP").value=fv(ult.p);const tt=v.querySelector("#abT");if([...tt.options].some(o=>o.value===ult.t))tt.value=ult.t}
+          const lc=v.querySelector("#abLoc");if(!lc.value)lc.value=a.loc}}}
     if(aberta==="abs"){const calc=()=>{const vv=num2(v.querySelector("#abV").value),pp=num2(v.querySelector("#abP").value);v.querySelector("#abL").textContent=vv>0&&pp>0?"Litros: "+dec(vv/pp,2)+" L":"Litros: –"};
       ["#abV","#abP"].forEach(q=>v.querySelector(q).addEventListener("input",calc));
       v.querySelector("#abS").onclick=()=>{const d=v.querySelector("#abD").value,km=parseInt(String(v.querySelector("#abK").value).split(".").join(""),10),vv=num2(v.querySelector("#abV").value),pp=num2(v.querySelector("#abP").value);
