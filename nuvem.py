@@ -397,7 +397,7 @@ def _nova_linha_evento(api, pid, aba, v, fim):
     """Insere uma linha antes da última da tabela (a faixa das fórmulas cresce junto), copia a última para ela
     (formato, listas de SIM/NÃO e fórmulas) e devolve a última, já esvaziada (só as fórmulas ficam), para o evento novo."""
     sid = _ids(api, pid)[aba]
-    ult = max([len(list(r)) for r in v[5:fim]] + [60])
+    ult = min(max([len(list(r)) for r in v[5:fim]] + [60]), _grade_cols(api, pid, aba))   # nunca além da última coluna da aba
     _estrutura(api, pid, [
         {"insertDimension": {"range": {"sheetId": sid, "dimension": "ROWS", "startIndex": fim - 1, "endIndex": fim}, "inheritFromBefore": True}},
         {"copyPaste": {"source": _faixa(sid, fim + 1, fim + 1, 1, ult), "destination": _faixa(sid, fim, fim, 1, ult), "pasteType": "PASTE_NORMAL"}}])
@@ -410,7 +410,7 @@ def _linha_abaixo(api, pid, aba, v, ult_ev):
     """Sem a linha "Adesão Integrante": a linha logo abaixo do último evento recebe o formato, as listas de SIM/NÃO
     e as fórmulas da linha de cima (os valores ficam vazios) e é devolvida para o evento novo."""
     sid = _ids(api, pid)[aba]
-    ult = max([len(list(r)) for r in v[5:max(ult_ev, 8)]] + [60])
+    ult = min(max([len(list(r)) for r in v[5:max(ult_ev, 8)]] + [60]), _grade_cols(api, pid, aba))   # nunca além da última coluna da aba (a Insights tem menos)
     nova = ult_ev + 1
     cp = {"copyPaste": {"source": _faixa(sid, ult_ev, ult_ev, 1, ult), "destination": _faixa(sid, nova, nova, 1, ult), "pasteType": "PASTE_NORMAL"}}
     try:
@@ -483,6 +483,14 @@ def aplicar_pagamento(api, pid, d):
 #  Cadastro (novo, afastar, reativar, excluir) na planilha do Google — mesma lógica do PC.
 #  Cópia de segurança: o Histórico de versões do Google Planilhas (Arquivo > Histórico de versões).
 # ---------------------------------------------------------------------
+def _grade_cols(api, pid, aba):
+    """Quantas colunas a aba tem de verdade (não dá para escrever além disso)."""
+    meta = api.spreadsheets().get(spreadsheetId=pid, fields="sheets.properties(title,gridProperties)").execute()
+    for s_ in meta["sheets"]:
+        if s_["properties"]["title"] == aba:
+            return int(s_["properties"].get("gridProperties", {}).get("columnCount", 26))
+    return 26
+
 def _ids(api, pid):
     meta = api.spreadsheets().get(spreadsheetId=pid, fields="sheets.properties(sheetId,title)").execute()
     return {s["properties"]["title"]: s["properties"]["sheetId"] for s in meta["sheets"]}
