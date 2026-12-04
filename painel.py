@@ -1845,13 +1845,15 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       <label>Data<input type="date" id="svD" value="${SE?SE.d:hojeI}"></label>
       <label>Km da moto<input type="text" inputmode="numeric" id="svK" placeholder="${ka!=null?"Último: "+nKm(ka):"Ex.: 23450"}" value="${SE&&SE.km?SE.km:""}"></label>
       <label>Valor (R$)<input type="text" inputmode="decimal" id="svV" placeholder="Ex.: 200,00" value="${SE?fvv(SE.v):""}"></label>
-      <label>Oficina / observação<input type="text" id="svO" maxlength="80" placeholder="Opcional" value="${es(SE&&SE.obs||"")}"></label></div>
+      <label>Oficina / observação<input type="text" id="svO" maxlength="80" placeholder="Opcional" value="${es(SE&&SE.obs||"")}"></label>
+      <label class="inteiro">Local (bairro e cidade)<span style="display:flex;gap:6px;margin-top:4px"><input type="text" id="svL" maxlength="60" placeholder="Toque no 📍 ou escreva" value="${es(SE&&SE.loc||"")}" style="margin-top:0">
+        <button type="button" id="svGps" aria-label="Usar a minha localização" style="flex:none;width:48px;border-radius:10px;border:1px solid rgba(236,231,220,.22);background:rgba(233,185,73,.12);font-size:20px">📍</button></span></label></div>
       <div class="qbts" style="margin-top:10px"><button class="qz" id="svSalvar">${SE?"💾 Salvar alteração":"💾 Registrar serviço"}</button>${SE?'<button id="svCanc">Cancelar</button>':""}</div></div>
       <div class="card"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><h2 style="flex:1;margin:0">🧾 Despesas</h2>${usados.length?`<select id="svF" aria-label="Filtrar serviço" style="max-width:55%;padding:7px 9px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit">
         <option value="todos">Todos os serviços</option>${usados.map(n=>`<option${n===servFiltro?" selected":""}>${es(n)}</option>`).join("")}</select>`:""}</div>
       ${LS.length?`<div class="res-m"><div><b>${R$(tot)}</b><span>${servFiltro==="todos"?"gasto total":"gasto com este serviço"}</span></div><div><b>${LS.length}</b><span>serviço${LS.length===1?"":"s"}</span></div>${LS[0]?`<div><b>${br(LS[0].d).slice(0,5)}</b><span>o último</span></div>`:""}</div>
       <table class="tab-m"><thead><tr><th>Data</th><th style="text-align:left">Serviço</th><th>Valor</th><th></th></tr></thead><tbody>${LS.map(x=>`<tr${x.id===servEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(x.d)}</td>
-        <td style="text-align:left"><b>${es(x.s)}</b>${x.km||x.obs?`<br><small style="color:#8f887d">${[x.km?nKm(x.km)+" km":"",es(x.obs||"")].filter(Boolean).join(" · ")}</small>`:""}</td><td>${R$(+x.v||0)}</td>
+        <td style="text-align:left"><b>${es(x.s)}</b>${x.km||x.obs?`<br><small style="color:#8f887d">${[x.km?nKm(x.km)+" km":"",es(x.obs||"")].filter(Boolean).join(" · ")}</small>`:""}${x.loc?`<br><small style="color:#BDB7AA">📍 ${es(x.loc)}</small>`:""}</td><td>${R$(+x.v||0)}</td>
         <td style="white-space:nowrap"><button data-sved="${x.id}" aria-label="Editar">✏️</button><button data-svdel="${x.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table>`
       :'<p class="nota" style="margin:0">Nenhum serviço registrado ainda.</p>'}
       ${M.serv.length?`<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(236,231,220,.1)"><p style="margin:0 0 4px"><b>📜 Histórico da moto (imagem)</b></p><p class="nota" style="margin:0 0 8px">Uma linha do tempo com todos os serviços, boa para mostrar na hora de vender a moto.</p>
@@ -1877,7 +1879,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       T(br(x.d)+(x.km?"  ·  "+nKm(x.km)+" km":""),X+50,yy,{s:28,w:700,cor:AM});
       {const mx=comValor?W-X-330:W-X-110;let sz=40;g.font=`700 ${sz}px ${FB}`;while(sz>30&&g.measureText(x.s).width>mx){sz-=2;g.font=`700 ${sz}px ${FB}`}   // nome comprido: diminui a letra antes de cortar
         T(x.s,X+50,yy+44,{s:sz,w:700,cor:BR,max:mx})}
-      if(x.obs)T(x.obs,X+50,yy+84,{s:26,cor:CZ,max:W-X-110});
+      {const sub=[x.obs||"",x.loc?"📍 "+x.loc:""].filter(Boolean).join("   ");if(sub)T(sub,X+50,yy+84,{s:26,cor:CZ,max:W-X-110})}
       if(comValor)T(R$(+x.v||0),W-60,yy+44,{s:36,w:700,cor:BR,al:"right"})});
     const FY=H-(comValor?120:80);g.fillStyle="rgba(233,185,73,.4)";g.fillRect(60,FY-40,W-120,2);
     if(comValor){T("Total investido em manutenção",60,FY+8,{s:30,cor:CZ});T(R$(todos.reduce((t,x)=>t+(+x.v||0),0)),W-60,FY+10,{s:44,f:FT,cor:AM,al:"right"})}
@@ -1894,11 +1896,22 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       if(!sv){alert(q("#svS").value==="Outro"?"Escreva qual foi o serviço.":"Escolha o serviço.");return}
       if(!d){alert("Coloque a data do serviço.");return}
       if(!(vv>=0)){alert("Coloque o valor gasto (pode ser 0).");return}
-      const o={s:sv,d,km,v:vv,obs};
-      if(servEd!=null){const x=M.serv.find(z=>z.id===servEd);if(x)Object.assign(x,o);servEd=null}else M.serv.push({id:Date.now(),...o});
+      const li=q("#svL"),loc=li.value.trim(),gps=li.dataset.lat&&li.dataset.txt===li.value?{lat:+li.dataset.lat,lng:+li.dataset.lng}:null;   // 📍 o GPS vale enquanto o texto não for trocado
+      const o={s:sv,d,km,v:vv,obs,loc};
+      if(servEd!=null){const x=M.serv.find(z=>z.id===servEd);if(x){const mudou=(x.loc||"")!==loc;Object.assign(x,o);if(gps)Object.assign(x,gps);else if(mudou){delete x.lat;delete x.lng}}servEd=null}
+      else M.serv.push({id:Date.now(),...o,...(gps||{})});
       if(sv==="Troca de óleo"&&km&&km>(+M.man.oleo_ult||0))M.man.oleo_ult=km;   // 🛢️ a troca de óleo registrada já atualiza o aviso lá em cima
       grava(M);desenha();atualizaBadge();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}};
     v.querySelectorAll("[data-sved]").forEach(b=>b.onclick=()=>{servEd=+b.dataset.sved;desenha();const c=document.getElementById("svS");if(c)c.closest(".card").scrollIntoView({behavior:"smooth",block:"start"})});
+    q("#svGps").onclick=()=>{const b=q("#svGps"),inp=q("#svL");if(!navigator.geolocation){alert("Este aparelho não deu acesso à localização.");return}
+      b.textContent="⏳";navigator.geolocation.getCurrentPosition(async p=>{const la=+p.coords.latitude.toFixed(5),lo=+p.coords.longitude.toFixed(5);let bai="",nome="";
+        try{const j=await Promise.race([fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat=${la}&lon=${lo}`).then(r=>r.json()),new Promise((_,n)=>setTimeout(()=>n(0),6000))]);
+          const A=(j&&j.address)||{};nome=(j&&j.name)||A.shop||A.amenity||"";
+          bai=[A.suburb||A.neighbourhood||A.quarter||A.city_district||A.village||"",A.city||A.town||A.municipality||""].filter(Boolean).join(", ")}catch(_){}
+        if(!bai){try{if(window.sosBairro)bai=await sosBairro(la,lo)}catch(_){}}
+        b.textContent="📍";inp.value=bai||"Local marcado";inp.dataset.lat=la;inp.dataset.lng=lo;inp.dataset.txt=inp.value;
+        const ob=q("#svO");if(nome&&ob&&!ob.value.trim())ob.value=nome},   // o nome da oficina (quando o mapa conhece) vai para Oficina, se estiver vazio
+        ()=>{b.textContent="📍";alert("Não consegui a localização. Libere a localização para o app nas configurações do celular.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
     {const fb=q("#svFly");if(fb)fb.onclick=async()=>{const t=fb.textContent;fb.disabled=true;fb.textContent="⏳ Montando a imagem…";try{await servFlyer(q("#svFlyV").checked)}catch(_){alert("Não consegui montar a imagem agora. Tente de novo.")}fb.disabled=false;fb.textContent=t}}
     v.querySelectorAll("[data-svdel]").forEach(b=>b.onclick=()=>{if(!confirm("Apagar este serviço?"))return;M.serv=M.serv.filter(x=>String(x.id)!==b.dataset.svdel);grava(M);desenha()})}
   // 🗺️ mapa dos abastecimentos: mês escolhido = todos do mês; "todos os meses" = os 4 últimos com local
@@ -1962,8 +1975,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
   function consumo(){const L=[...M.abs].sort((a,b)=>a.km-b.km);L.forEach((a,i)=>{a.kml=i>0&&a.km>L[i-1].km&&a.l>0?(a.km-L[i-1].km)/a.l:null});return L}
   // ---- a aba em três bolinhas: Documentos, Abastecimento e Manutenção (por km) ----
   const MAN_TODOS=[["oleo","🛢️ Troca de óleo"],["rev","🔧 Revisão"],["pneu","🛞 Pneus"],["rel","⛓️ Relação / corrente"]];
-  // óleo e revisão sempre aparecem; pneus e relação só se o irmão já tinha preenchido (o resto vai para os serviços)
-  const MAN_VIS=()=>MAN_TODOS.filter(([k])=>k==="oleo"||k==="rev"||(M.man||{})[k+"_ult"]||(M.man||{})[k+"_int"]);
+  // fixos: só a troca de óleo e a revisão (o resto é lançado em "Registrar serviço")
+  const MAN_VIS=()=>MAN_TODOS.filter(([k])=>k==="oleo"||k==="rev");
   const SERV=[["Motor",["Troca de óleo","Filtro de óleo","Filtro de ar","Vela de ignição","Fluido de arrefecimento","Regulagem de válvulas","Limpeza de bicos / injeção","Correia (CVT)"]],
     ["Freios",["Pastilha de freio dianteira","Pastilha de freio traseira","Disco de freio dianteiro","Disco de freio traseiro","Fluido de freio","Lona de freio traseira"]],
     ["Transmissão",["Kit relação (coroa, pinhão e corrente)","Lubrificação / ajuste da corrente","Cabo de embreagem","Disco de embreagem"]],
