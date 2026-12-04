@@ -1356,24 +1356,25 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await cofreKey(st),bytes);return JSON.stringify({v:1,z,iv:b64e(iv),ct:b64e(ct)})};
   const cofreAbre=async(st,dado)=>{const p=JSON.parse(dado),b=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(p.iv)},await cofreKey(st),b64d(p.ct));
     const t=p.z?new TextDecoder().decode(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()):new TextDecoder().decode(b);return JSON.parse(t)};
-  const cofreReq=async o=>{if(!D.cu)throw new Error("sem-url");const r=await fetch(D.cu,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});const j=await r.json();if(!j.ok)throw new Error(j.erro||"erro");return j};
+  const cofreReq=async o=>{if(!D.cu)throw new Error("sem-url");const ab=new AbortController(),t=setTimeout(()=>ab.abort(),25000);   // ⏱️ no máximo 25 s esperando a nuvem
+    try{const r=await fetch(D.cu,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o),signal:ab.signal});const j=await r.json();if(!j.ok)throw new Error(j.erro||"erro");return j}finally{clearTimeout(t)}};
   const juntaPor=(a,b)=>{const m=new Map();(a||[]).forEach(x=>m.set(String(x.id),x));(b||[]).forEach(x=>m.set(String(x.id),x));return [...m.values()]};
   let cofreTimer=null,cofreOcupado=false,cofreUltBusca=0;
   const cofreEnviar=async()=>{const st=cofreSt();if(!st||cofreOcupado)return;cofreOcupado=true;
-    try{const ts=M._ts||Date.now();await cofreReq({cofre:"gravar",id:st.id,ts,dado:await cofreTranca(st,JSON.parse(JSON.stringify(M)))});st.sync=ts;st.quando=Date.now();cofreGuarda(st);cofreUI()}
-    catch(_){}finally{cofreOcupado=false}};
+    try{const ts=M._ts||Date.now();await cofreReq({cofre:"gravar",id:st.id,ts,dado:await cofreTranca(st,JSON.parse(JSON.stringify(M)))});st.sync=ts;st.quando=Date.now();cofreGuarda(st);cofreUI();return true}
+    catch(_){return false}finally{cofreOcupado=false}};
   window.cofreAgenda=()=>{if(!cofreSt())return;clearTimeout(cofreTimer);cofreTimer=setTimeout(()=>cofreBuscar(true),2500)};   // antes de enviar, sempre olha a nuvem (outro aparelho pode ter mexido)
-  const cofreBuscar=async(forca)=>{const st=cofreSt();if(!st||cofreOcupado)return;if(!forca&&Date.now()-cofreUltBusca<60000)return;cofreUltBusca=Date.now();cofreOcupado=true;let mandar=false;
+  const cofreBuscar=async(forca)=>{const st=cofreSt();if(!st)return "";if(cofreOcupado)return "ocupado";if(!forca&&Date.now()-cofreUltBusca<60000)return "";cofreUltBusca=Date.now();cofreOcupado=true;let mandar=false,res="igual";
     try{const r=await cofreReq({cofre:"ler",id:st.id});
       if(r.vazio){mandar=true}
       else if(+r.ts>(st.sync||0)){const R=await cofreAbre(st,r.dado),sujo=(M._ts||0)>(st.sync||0);
         let N=R;if(sujo){const novo=(M._ts||0)>(R._ts||0)?M:R;   // mexeram nos dois aparelhos: junta os registros e fica com o resto do mais novo
           N={...novo,abs:juntaPor(R.abs,M.abs),viagens:juntaPor(R.viagens,M.viagens),_ts:Math.max(M._ts||0,R._ts||0)};mandar=true}
-        M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);try{desenha();atualizaBadge()}catch(_){}}
+        M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);res="recebido";try{desenha();atualizaBadge()}catch(_){}}
       else if((M._ts||0)>(st.sync||0))mandar=true;
       else{st.quando=Date.now();cofreGuarda(st)}}
-    catch(_){}finally{cofreOcupado=false}
-    if(mandar)await cofreEnviar();try{cofreUI()}catch(_){}};
+    catch(_){res="erro"}finally{cofreOcupado=false}
+    if(mandar){const ok=await cofreEnviar();res=ok?(res==="recebido"?"juntou":"enviado"):"erro"}try{cofreUI()}catch(_){}return res};
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cofreBuscar()});setTimeout(()=>cofreBuscar(true),2000);
   function cofreUI(){const el=document.getElementById("cofreUI");if(!el)return;const st=cofreSt(),hm=t=>t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"–";
     if(!D.cu){el.innerHTML="";return}
@@ -1384,15 +1385,19 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
         <input type="password" id="cfS2" placeholder="Repita a senha" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px;margin-bottom:8px">
         <div class="qbts"><button type="button" class="qz" id="cfLiga">🔄 Ligar a sincronização</button></div>`;
     const q=s=>el.querySelector(s);
-    if(st){q("#cfAgora").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Sincronizando…";await cofreBuscar(true);cofreUI()};
+    if(st){q("#cfAgora").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Sincronizando…";
+        for(let i=0;i<60&&cofreOcupado;i++)await new Promise(r=>setTimeout(r,500));   // se já estava sincronizando sozinho, espera terminar
+        let r=await cofreBuscar(true);if(r==="ocupado")r="erro";cofreUI();
+        const M2={igual:"✅ Tudo certo: este aparelho já estava igual à nuvem.",recebido:"✅ Dados recebidos do outro aparelho.",enviado:"✅ Dados deste aparelho enviados para a nuvem.",juntou:"✅ Juntei os dados dos dois aparelhos.",erro:"⚠️ Não consegui falar com a nuvem agora (internet?). Tente de novo daqui a pouco."};
+        const m=document.getElementById("cofreUI");if(m)m.insertAdjacentHTML("beforeend",`<p class="nota" style="margin:8px 0 0;color:${r==="erro"?"#E9B949":"#7fd89f"}">${M2[r]||M2.igual}</p>`)};
       q("#cfDesl").onclick=async()=>{const apaga=confirm("Desligar a sincronização neste aparelho.\n\nOK = desligar e APAGAR os dados da nuvem (os outros aparelhos param de sincronizar).\nCancelar = só desligar aqui.");
         if(apaga){try{await cofreReq({cofre:"apagar",id:st.id})}catch(_){}}cofreGuarda(null);cofreUI();alert(apaga?"Sincronização desligada e dados apagados da nuvem.":"Sincronização desligada neste aparelho.")};return}
     q("#cfLiga").onclick=async e=>{const s1=q("#cfS1").value,s2=q("#cfS2").value;if(s1.length<6){alert("A senha precisa ter pelo menos 6 caracteres.");return}if(s1!==s2){alert("As senhas não são iguais.");return}
       const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Ligando…";
       try{const c=await cofreChave(s1),r=await cofreReq({cofre:"ler",id:c.id});
         if(r.vazio&&!confirm("Não achei dados na nuvem com essa senha.\n\nSe é a primeira vez, toque em OK para começar a guardar a partir deste aparelho.\nSe você já ligou em outro aparelho, toque em Cancelar e confira a senha.")){b.disabled=false;b.textContent="🔄 Ligar a sincronização";return}
-        cofreGuarda({id:c.id,k:c.k,sync:0,quando:0});M._ts=M._ts||1;await cofreBuscar(true);alert("✅ Sincronização ligada.")}
-      catch(_){alert("Não consegui ligar agora (sem internet?). Tente de novo.");b.disabled=false;b.textContent="🔄 Ligar a sincronização"}}}
+        cofreGuarda({id:c.id,k:c.k,sync:0,quando:0});M._ts=M._ts||1;cofreOcupado=false;await cofreBuscar(true);cofreUI();alert("✅ Sincronização ligada.")}
+      catch(_){alert("Não consegui ligar agora (sem internet ou a nuvem demorou). Tente de novo.");b.disabled=false;b.textContent="🔄 Ligar a sincronização"}}}
   const num=v=>{const n=parseFloat(String(v||"").trim().split(".").join("").split(",").join("."));return isFinite(n)?n:NaN};   // aceita 6,29 e 1.234,56
   const num2=v=>{const t=String(v||"").trim();return t.indexOf(",")>=0?num(t):parseFloat(t)};
   const R$=v=>"R$ "+Number(v).toFixed(2).split(".").join(","),dec=(v,c)=>Number(v).toFixed(c).split(".").join(",");
@@ -1826,6 +1831,38 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:"Viagem · "+x.dest});return}}catch(e){if(e&&e.name==="AbortError")return}
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="viagem-insanos.png";document.body.appendChild(a);a.click();a.remove()}
   // ---- 📈 o gráfico do consumo: num mês, o km/l de cada abastecimento; em "Todos os meses", a média de cada mês (e o gasto) ----
+  // 🗺️ mapa dos abastecimentos: mês escolhido = todos do mês; "todos os meses" = os 4 últimos com local
+  async function absMapa(box,mes){const cv=box.querySelector("#abMapa"),lg=box.querySelector("#abMapaL");if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height;
+    const ord=[...M.abs].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),comLoc=a=>a.lat!=null||(a.loc&&a.loc!=="📍 Localização marcada");
+    let S=(mes?ord.filter(a=>a.d.slice(0,7)===mes):ord).filter(comLoc);if(!mes)S=S.slice(-4);
+    const semLoc=mes?ord.filter(a=>a.d.slice(0,7)===mes&&!comLoc(a)).length:0;
+    // quem só tem o nome do posto: procura no mapa uma vez (e guarda, para não procurar de novo)
+    const falta=S.filter(a=>a.lat==null&&a.geo!==a.loc);
+    if(falta.length){lg.innerHTML='<p class="nota" style="margin:0">⏳ Procurando os postos no mapa…</p>';let mudou=0;
+      for(const a of falta){try{const q=a.loc.replace(/ · /g,", ");const j=await Promise.race([fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`).then(r=>r.json()),new Promise((_,n)=>setTimeout(()=>n(0),7000))]);
+          const o=M.abs.find(x=>x.id===a.id);if(o){o.geo=a.loc;if(j&&j[0]){o.lat=+(+j[0].lat).toFixed(5);o.lng=+(+j[0].lon).toFixed(5)}mudou=1}}catch(_){}
+        if(falta.length>1)await new Promise(r=>setTimeout(r,1100))}
+      if(mudou)grava(M);if(!box.isConnected)return;S=S.map(a=>M.abs.find(x=>x.id===a.id)||a)}
+    const P=S.filter(a=>a.lat!=null),naoAchou=S.length-P.length;
+    const linha=(a,k)=>`<a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid rgba(236,231,220,.08);color:inherit;text-decoration:none">
+        <b style="flex:none;width:28px;height:28px;border-radius:50%;background:#E9B949;color:#111;display:grid;place-items:center;font-size:14px">${k+1}</b>
+        <span style="flex:1;min-width:0"><b>${br(a.d)}</b> · ${R$(a.v)}<br><small style="color:#BDB7AA">${es(a.loc||"Local marcado")}</small></span><small style="color:#8f887d">abrir ›</small></a>`;
+    const avisos=[naoAchou?`${naoAchou} não achei no mapa pelo nome (use o 📍 no próximo abastecimento)`:"",semLoc?`${semLoc} sem local`:""].filter(Boolean);
+    lg.innerHTML=P.map(linha).join("")+(avisos.length?`<p class="nota" style="margin:6px 0 0">${avisos.join(" · ")}.</p>`:"");
+    if(!P.length){cv.style.display="none";lg.innerHTML=`<p class="nota" style="margin:0">${S.length?"Não achei esses postos no mapa pelo nome.":"Nenhum abastecimento com local"+(mes?" neste mês.":" ainda.")} Ao registrar, toque no <b>📍</b> ao lado do Local: aí ele aparece aqui.</p>`;return}
+    cv.style.display="block";
+    const px=(la,lo,z)=>[(lo+180)/360*256*2**z,(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*256*2**z];let z=15;
+    for(;z>3;z--){const xs=P.map(p=>px(p.lat,p.lng,z)[0]),ys=P.map(p=>px(p.lat,p.lng,z)[1]);if(Math.max(...xs)-Math.min(...xs)<W-140&&Math.max(...ys)-Math.min(...ys)<H-200)break}
+    const xs=P.map(p=>px(p.lat,p.lng,z)[0]),ys=P.map(p=>px(p.lat,p.lng,z)[1]),x0=(Math.max(...xs)+Math.min(...xs))/2-W/2,y0=(Math.max(...ys)+Math.min(...ys))/2-H/2-30,pt=p=>{const [a,b]=px(p.lat,p.lng,z);return [a-x0,b-y0]};
+    const pinos=()=>{P.forEach((p,k)=>{const [a,b]=pt(p),r=32;g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=12;g.fillStyle="#E9B949";g.strokeStyle="#111";g.lineWidth=5;
+        g.beginPath();g.arc(a,b-48,r,Math.PI*.8,Math.PI*.2);g.lineTo(a,b);g.closePath();g.fill();g.restore();g.strokeStyle="#111";g.lineWidth=5;g.stroke();
+        g.fillStyle="#111";g.font="900 32px Arial";g.textAlign="center";g.fillText(String(k+1),a,b-37);g.textAlign="left"})};
+    g.fillStyle="#1b1a17";g.fillRect(0,0,W,H);pinos();
+    const ts=[];for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++)ts.push([tx,ty]);
+    const L=await Promise.all(ts.map(([tx,ty])=>new Promise(r=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>r([im,tx,ty]);im.onerror=()=>r(null);im.src=`https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`})));
+    if(!L.some(Boolean))return;g.fillStyle="#1b1a17";g.fillRect(0,0,W,H);
+    L.forEach(t=>{if(!t)return;g.globalAlpha=.75;g.filter="grayscale(1) brightness(.62) contrast(1.15)";g.drawImage(t[0],t[1]*256-x0,t[2]*256-y0);g.filter="none";g.globalAlpha=1});
+    pinos();g.fillStyle="rgba(255,255,255,.7)";g.font="16px Arial";g.textAlign="right";g.fillText("© OpenStreetMap",W-10,H-10);g.textAlign="left"}
   function absGrafico(cv,nota){if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,L=consumo(),MS=[...new Set(L.map(a=>a.d.slice(0,7)))].sort().reverse(),
       sel=absMes&&(absMes==="todos"||MS.includes(absMes))?absMes:(MS[0]||"todos"),F="Inter, Roboto, Arial, sans-serif",OURO="#E9B949";
     g.clearRect(0,0,W,H);const X0=86,X1=W-30,Y0=56,Y1=H-(sel==="todos"?132:84);
@@ -1866,7 +1903,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     setTimeout(()=>{if(absVolta){if(aberta!=="abs"){const b=document.querySelector('[data-bol="abs"]');if(b)b.click()}else desenha()}   // só se a troca de aba ainda não desenhou
       setTimeout(()=>{const f=document.getElementById("abD");if(f)f.closest(".card").scrollIntoView({behavior:"smooth",block:"start"})},250)},300)};
   document.addEventListener("visibilitychange",pagaVolta);setTimeout(pagaVolta,1500);
-  let aberta=null,absEd=null,absMes=null,absGrafAberto=false,absListaAberta=false;   // absMes: o mês escolhido no consumo ("todos" = todos os meses)   // absEd: o abastecimento sendo editado
+  let aberta=null,absEd=null,absMes=null,absGrafAberto=false,absListaAberta=false,absMapaAberto=false;   // absMes: o mês escolhido no consumo ("todos" = todos os meses)   // absEd: o abastecimento sendo editado
   const kmAt=()=>M.abs.length?Math.max(...M.abs.map(a=>a.km)):null;
   const prox=k=>{const m=M.man||{};if(k==="rev")return +m.rev_km||null;const u=+m[k+"_ult"],n=+m[k+"_int"];return u>0&&n>0?u+n:null};
   const falta=k=>{const p=prox(k),a=kmAt();return p&&a!=null?p-a:null};
@@ -1919,7 +1956,9 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       <div class="res-m"><div><b>${mediaF?dec(mediaF,1):"–"}</b><span>km/l (média)</span></div><div><b>${LF.length?R$(LF.reduce((s,a)=>s+a.v,0)):"–"}</b><span>${SEL_AB==="todos"?"gasto total":"gasto no mês"}</span></div><div><b>${LF.length}</b><span>abastecimento${LF.length===1?"":"s"}</span></div></div>
       ${LF.length>1||(SEL_AB==="todos"&&MESES_AB.length>1)?`<details class="abs-graf" id="abGraf"${absGrafAberto?" open":""} style="margin:0 0 12px;border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">📈 ${SEL_AB==="todos"?"Gráfico: média de cada mês":"Gráfico do consumo no mês"}</summary>
         <canvas id="abCv" width="960" height="520" style="width:100%;height:auto;margin-top:10px"></canvas><p class="nota" id="abGrafNota" style="margin:6px 0 0"></p></details>`:""}
-      ${LF.length?`<details id="abLista"${absListaAberta||absEd!=null?" open":""} style="border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">📋 Abastecimentos (${LF.length})</summary><div style="margin-top:8px"><table class="tab-m"><thead><tr><th>Data</th><th>Valor</th><th>Litros</th><th>km/l</th><th></th></tr></thead><tbody>${[...LF].reverse().map(a=>`<tr${a.id===absEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(a.d)}<br><small style="color:#8f887d">${nKm(a.km)} km · ${a.t||""}</small>${a.loc?`<br><small style="color:#BDB7AA">📍 ${es(a.loc)}</small>`:""}</td><td>${R$(a.v)}</td><td>${dec(a.l,2)}</td><td>${a.kml==null?'<small style="color:#8f887d">Primeiro registro</small>':"<b>"+dec(a.kml,1)+"</b>"}</td><td style="white-space:nowrap"><button data-ed="${a.id}" aria-label="Editar">✏️</button><button data-del="${a.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table></div></details>`:'<p class="nota" style="margin:0">Nenhum abastecimento ainda. O primeiro registro serve de ponto de partida para o km/l.</p>'}</div>`;
+      ${LF.length?`<details id="abLista"${absListaAberta||absEd!=null?" open":""} style="border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">📋 Abastecimentos (${LF.length})</summary><div style="margin-top:8px"><table class="tab-m"><thead><tr><th>Data</th><th>Valor</th><th>Litros</th><th>km/l</th><th></th></tr></thead><tbody>${[...LF].reverse().map(a=>`<tr${a.id===absEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(a.d)}<br><small style="color:#8f887d">${nKm(a.km)} km · ${a.t||""}</small>${a.loc?`<br><small style="color:#BDB7AA">📍 ${es(a.loc)}</small>`:""}</td><td>${R$(a.v)}</td><td>${dec(a.l,2)}</td><td>${a.kml==null?'<small style="color:#8f887d">Primeiro registro</small>':"<b>"+dec(a.kml,1)+"</b>"}</td><td style="white-space:nowrap"><button data-ed="${a.id}" aria-label="Editar">✏️</button><button data-del="${a.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table></div></details>
+      <details id="abMapaD"${absMapaAberto?" open":""} style="margin-top:12px;border:1px solid rgba(236,231,220,.15);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:800">🗺️ ${SEL_AB==="todos"?"Mapa: últimos 4 abastecimentos":"Mapa dos abastecimentos do mês"}</summary>
+        <canvas id="abMapa" width="960" height="600" style="width:100%;height:auto;margin-top:10px;border-radius:12px;display:block"></canvas><div id="abMapaL" style="margin-top:8px"></div></details>`:'<p class="nota" style="margin:0">Nenhum abastecimento ainda. O primeiro registro serve de ponto de partida para o km/l.</p>'}</div>`;
     
     if(aberta==="via"){viaDesenha(C)}
     if(aberta==="man")C.innerHTML=`<div class="card"><h2>🔧 Manutenção</h2><p class="nota" style="margin:0 0 10px">Tudo por km. O app usa o odômetro do último abastecimento${ka!=null?` (<b>${nKm(ka)} km</b>)`:""} para mostrar quanto falta, e o ícone da Minha moto avisa quando faltar menos de 300 km.</p>
@@ -1940,6 +1979,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     
     if(aberta==="abs"){{const sm=v.querySelector("#abMes");if(sm)sm.onchange=()=>{const y=scrollY;absMes=sm.value;desenha();scrollTo(0,y)}}
       {const ld=v.querySelector("#abLista");if(ld)ld.addEventListener("toggle",()=>{absListaAberta=ld.open})}   // 📋 a lista lembra se ficou aberta
+      {const md=v.querySelector("#abMapaD");if(md){const vai=()=>{if(md.open)absMapa(md,SEL_AB==="todos"?null:SEL_AB)};md.addEventListener("toggle",()=>{absMapaAberto=md.open;vai()});vai()}}   // 🗺️ mapa
       {const gd=v.querySelector("#abGraf");if(gd){const vai=()=>{if(gd.open)absGrafico(v.querySelector("#abCv"),v.querySelector("#abGrafNota"))};gd.addEventListener("toggle",()=>{absGrafAberto=gd.open;vai()});vai()}}}
     if(aberta==="abs"){v.querySelectorAll("[data-paga]").forEach(b=>b.onclick=()=>{const k=b.dataset.paga;M.moto=M.moto||{};M.moto.pagApp=k;grava(M);
         try{localStorage.setItem("ab_pag",JSON.stringify({k,ts:Date.now()}))}catch(_){}pagaAbrir(k)});
@@ -1951,19 +1991,19 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       ["#abV","#abP"].forEach(q=>v.querySelector(q).addEventListener("input",calc));
       v.querySelector("#abS").onclick=()=>{const d=v.querySelector("#abD").value,km=parseInt(String(v.querySelector("#abK").value).split(".").join(""),10),vv=num2(v.querySelector("#abV").value),pp=num2(v.querySelector("#abP").value);
         if(!d||!(km>0)||!(vv>0)||!(pp>0)){alert("Preencha a data, o odômetro, o valor total e o preço por litro.");return}
-        const loc=v.querySelector("#abLoc").value.trim(),t=v.querySelector("#abT").value;
-        if(absEd!=null){const a=M.abs.find(x=>x.id===absEd);if(a)Object.assign(a,{d,km,v:vv,p:pp,l:vv/pp,t,loc});absEd=null;grava(M);desenha();atualizaBadge();alert("✅ Abastecimento corrigido.");return}
+        const li=v.querySelector("#abLoc"),loc=li.value.trim(),t=v.querySelector("#abT").value,gps=li.dataset.lat&&li.dataset.txt===li.value?{lat:+li.dataset.lat,lng:+li.dataset.lng}:null;   // 📍 o GPS vale enquanto o texto não for trocado
+        if(absEd!=null){const a=M.abs.find(x=>x.id===absEd);if(a){const mudou=(a.loc||"")!==loc;Object.assign(a,{d,km,v:vv,p:pp,l:vv/pp,t,loc});if(gps)Object.assign(a,gps,{geo:loc});else if(mudou){delete a.lat;delete a.lng;delete a.geo}}absEd=null;grava(M);desenha();atualizaBadge();alert("✅ Abastecimento corrigido.");return}
         const ult=consumo().slice(-1)[0];if(ult&&km<=ult.km&&!confirm(`O odômetro (${km} km) é menor ou igual ao último registro (${ult.km} km). Registrar mesmo assim?`))return;
-        M.abs.push({id:Date.now(),d,km,v:vv,p:pp,l:vv/pp,t,loc});grava(M);desenha();atualizaBadge();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}};
+        M.abs.push({id:Date.now(),d,km,v:vv,p:pp,l:vv/pp,t,loc,...(gps?{...gps,geo:loc}:{})});grava(M);desenha();atualizaBadge();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}};
       {const cn=v.querySelector("#abCanc");if(cn)cn.onclick=()=>{absEd=null;desenha()}}
       v.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>{absEd=+b.dataset.ed;desenha();const c=document.getElementById("bolC");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})});
       v.querySelector("#abGps").onclick=()=>{const b=v.querySelector("#abGps"),inp=v.querySelector("#abLoc");if(!navigator.geolocation){alert("Este celular não deu acesso à localização.");return}
-        b.textContent="⏳";navigator.geolocation.getCurrentPosition(async p=>{let t="";const la=+p.coords.latitude.toFixed(5),lo=+p.coords.longitude.toFixed(5);
+        b.textContent="⏳";navigator.geolocation.getCurrentPosition(async p=>{let t="";const la=+p.coords.latitude.toFixed(5),lo=+p.coords.longitude.toFixed(5);inp.dataset.lat=la;inp.dataset.lng=lo;
           try{const j=await Promise.race([fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat=${la}&lon=${lo}`).then(r=>r.json()),new Promise((_,n)=>setTimeout(()=>n(0),6000))]);
             const A=(j&&j.address)||{},posto=(j&&j.name)||A.amenity||A.shop||"",bai=[A.suburb||A.neighbourhood||A.quarter||A.city_district||A.village||"",A.city||A.town||A.municipality||""].filter(Boolean).join(", ");
             t=[posto,bai].filter(Boolean).join(" · ")}catch(_){}   // o nome do posto (quando o mapa conhece) e o bairro
           if(!t){try{if(window.sosBairro)t=await sosBairro(la,lo)}catch(_){}}
-          b.textContent="📍";if(t){inp.value=t}else alert("Não consegui achar o local agora. Escreva o nome do posto, se quiser.")},
+          b.textContent="📍";inp.value=t||"📍 Localização marcada";inp.dataset.txt=inp.value},
           ()=>{b.textContent="📍";alert("Não consegui a localização. Libere a localização para o app nas configurações do celular.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
       v.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Apagar este abastecimento?"))return;M.abs=M.abs.filter(a=>String(a.id)!==b.dataset.del);grava(M);desenha();atualizaBadge()})}
     const bkTexto=comFotos=>"INSANOS-MOTO:"+btoa(unescape(encodeURIComponent(JSON.stringify(comFotos?{...M,foto:fotoLer(),fundo:fundoLer(),cartimg:cartImgLer(),motofoto:motoFotoLer()}:{...M}))));
