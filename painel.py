@@ -1340,7 +1340,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
   const ler=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(_){return {}}},
     gravaSem=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(_){alert("Não consegui salvar neste aparelho.")}},
     grava=o=>{o._ts=Date.now();gravaSem(o);try{cofreAgenda()}catch(_){}};   // 🔄 cada alteração vai para a nuvem (se a sincronização estiver ligada)
-  let M=ler();M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];
+  let M=ler();M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];M.serv=M.serv||[];
   // ---- 🔄 sincronizar meus aparelhos: os dados vão TRANCADOS com a senha do irmão (ninguém mais lê); as fotos não vão ----
   const CK="cofre_"+(D.email||"eu"),b64e=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)},b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
   const cofreSt=()=>{try{return JSON.parse(localStorage.getItem(CK)||"null")}catch(_){return null}},cofreGuarda=o=>{try{o?localStorage.setItem(CK,JSON.stringify(o)):localStorage.removeItem(CK)}catch(_){}};
@@ -1369,8 +1369,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       if(r.vazio){mandar=true}
       else if(+r.ts>(st.sync||0)){const R=await cofreAbre(st,r.dado),sujo=(M._ts||0)>(st.sync||0);
         let N=R;if(sujo){const novo=(M._ts||0)>(R._ts||0)?M:R;   // mexeram nos dois aparelhos: junta os registros e fica com o resto do mais novo
-          N={...novo,abs:juntaPor(R.abs,M.abs),viagens:juntaPor(R.viagens,M.viagens),_ts:Math.max(M._ts||0,R._ts||0)};mandar=true}
-        M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);res="recebido";try{desenha();atualizaBadge()}catch(_){}}
+          N={...novo,abs:juntaPor(R.abs,M.abs),viagens:juntaPor(R.viagens,M.viagens),serv:juntaPor(R.serv,M.serv),_ts:Math.max(M._ts||0,R._ts||0)};mandar=true}
+        M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];M.serv=M.serv||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);res="recebido";try{desenha();atualizaBadge()}catch(_){}}
       else if((M._ts||0)>(st.sync||0))mandar=true;
       else{st.quando=Date.now();cofreGuarda(st)}}
     catch(_){res="erro"}finally{cofreOcupado=false}
@@ -1548,7 +1548,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     return {km,h,lit,comb,hot,pedC,ped,ref,alim,noi,dias,parMin,tot:comb+hot+ped+alim}}
   function viaChecklist(x,c){const L=[],ate=x.volta||x.ida;
     DOCS.forEach(([k,r])=>{const d=M.docs[k];if(!d)L.push(`📝 ${r}: cadastre o vencimento em Documentos`);else if(ate&&d<=ate)L.push(`⚠️ ${r} vence ${d<=(x.ida||d)?"antes":"durante"} a viagem (${br(d)})`);else L.push(`✅ ${r} em dia`)});
-    MAN.forEach(([k,r])=>{const f=falta(k);if(f!=null&&f<c.km)L.push(`⚠️ ${r}: faltam ${nKm(Math.max(0,f))} km e a viagem tem ${nKm(Math.round(c.km))} km. Faça antes de sair!`)});
+    MAN_VIS().forEach(([k,r])=>{const f=falta(k);if(f!=null&&f<c.km)L.push(`⚠️ ${r}: faltam ${nKm(Math.max(0,f))} km e a viagem tem ${nKm(Math.round(c.km))} km. Faça antes de sair!`)});
     if(!kmlMedia())L.push("ℹ️ Sem o km/l da sua moto ainda: registre 2 abastecimentos para a conta do combustível ficar exata");
     return L}
   const viaMaps=x=>{const w=(x.paradas||[]).filter(p=>p.lat!=null).map(p=>({...p,o:p.o??0})).concat((x.pois||[]).filter(p=>p.on)).sort((a,b)=>(a.o||0)-(b.o||0)).slice(0,9).map(p=>p.lat+","+p.lng).join("|");
@@ -1831,6 +1831,76 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:"Viagem · "+x.dest});return}}catch(e){if(e&&e.name==="AbortError")return}
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="viagem-insanos.png";document.body.appendChild(a);a.click();a.remove()}
   // ---- 📈 o gráfico do consumo: num mês, o km/l de cada abastecimento; em "Todos os meses", a média de cada mês (e o gasto) ----
+  // 🧾 serviços e despesas da moto (o irmão escolhe o serviço, a data, o km e o valor)
+  function servHTML(){const SE=servEd!=null?M.serv.find(x=>x.id===servEd):null,hojeI=new Date().toISOString().slice(0,10),ka=kmAt();
+    const todosN=SERV.flatMap(g=>g[1]),selV=SE?(todosN.includes(SE.s)?SE.s:"Outro"):"",fvv=n=>n==null||n===""?"":Number(n).toFixed(2).replace(".",",");
+    const usados=[...new Set(M.serv.map(x=>x.s))].sort((a,b)=>a.localeCompare(b,"pt-BR"));if(servFiltro!=="todos"&&!usados.includes(servFiltro))servFiltro="todos";
+    const LS=M.serv.filter(x=>servFiltro==="todos"||x.s===servFiltro).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id),tot=LS.reduce((t,x)=>t+(+x.v||0),0);
+    const sel=`width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px`;
+    return `<div class="card"${SE?' style="border-color:#E9B949"':""}><h2>${SE?"✏️ Editar serviço":"🧰 Registrar serviço"}</h2>
+      <p class="nota" style="margin:0 0 10px">Escolha o serviço e coloque a data, o km e quanto gastou. Tudo vai para a lista de despesas abaixo.</p>
+      <div class="mf"><label class="inteiro">Serviço<select id="svS" style="${sel};margin-top:4px"><option value="">Escolha o serviço…</option><option value="Outro"${selV==="Outro"?" selected":""}>✏️ Outro (digitar o serviço)</option>
+        ${SERV.map(([g,L])=>`<optgroup label="${g}">${L.map(n=>`<option${n===selV?" selected":""}>${n}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <label class="inteiro" id="svOutroL" style="display:${selV==="Outro"?"":"none"}">Digite o serviço<input type="text" id="svOutro" maxlength="60" placeholder="Ex.: Troca do retrovisor" value="${es(SE&&selV==="Outro"?SE.s:"")}"></label>
+      <label>Data<input type="date" id="svD" value="${SE?SE.d:hojeI}"></label>
+      <label>Km da moto<input type="text" inputmode="numeric" id="svK" placeholder="${ka!=null?"Último: "+nKm(ka):"Ex.: 23450"}" value="${SE&&SE.km?SE.km:""}"></label>
+      <label>Valor (R$)<input type="text" inputmode="decimal" id="svV" placeholder="Ex.: 200,00" value="${SE?fvv(SE.v):""}"></label>
+      <label>Oficina / observação<input type="text" id="svO" maxlength="80" placeholder="Opcional" value="${es(SE&&SE.obs||"")}"></label></div>
+      <div class="qbts" style="margin-top:10px"><button class="qz" id="svSalvar">${SE?"💾 Salvar alteração":"💾 Registrar serviço"}</button>${SE?'<button id="svCanc">Cancelar</button>':""}</div></div>
+      <div class="card"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><h2 style="flex:1;margin:0">🧾 Despesas</h2>${usados.length?`<select id="svF" aria-label="Filtrar serviço" style="max-width:55%;padding:7px 9px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit">
+        <option value="todos">Todos os serviços</option>${usados.map(n=>`<option${n===servFiltro?" selected":""}>${es(n)}</option>`).join("")}</select>`:""}</div>
+      ${LS.length?`<div class="res-m"><div><b>${R$(tot)}</b><span>${servFiltro==="todos"?"gasto total":"gasto com este serviço"}</span></div><div><b>${LS.length}</b><span>serviço${LS.length===1?"":"s"}</span></div>${LS[0]?`<div><b>${br(LS[0].d).slice(0,5)}</b><span>o último</span></div>`:""}</div>
+      <table class="tab-m"><thead><tr><th>Data</th><th style="text-align:left">Serviço</th><th>Valor</th><th></th></tr></thead><tbody>${LS.map(x=>`<tr${x.id===servEd?' style="background:rgba(233,185,73,.10)"':""}><td>${br(x.d)}</td>
+        <td style="text-align:left"><b>${es(x.s)}</b>${x.km||x.obs?`<br><small style="color:#8f887d">${[x.km?nKm(x.km)+" km":"",es(x.obs||"")].filter(Boolean).join(" · ")}</small>`:""}</td><td>${R$(+x.v||0)}</td>
+        <td style="white-space:nowrap"><button data-sved="${x.id}" aria-label="Editar">✏️</button><button data-svdel="${x.id}" aria-label="Apagar">🗑️</button></td></tr>`).join("")}</tbody></table>`
+      :'<p class="nota" style="margin:0">Nenhum serviço registrado ainda.</p>'}
+      ${M.serv.length?`<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(236,231,220,.1)"><p style="margin:0 0 4px"><b>📜 Histórico da moto (imagem)</b></p><p class="nota" style="margin:0 0 8px">Uma linha do tempo com todos os serviços, boa para mostrar na hora de vender a moto.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:15px"><input type="checkbox" id="svFlyV" style="width:20px;height:20px"> Mostrar os valores gastos</label>
+        <div class="qbts"><button type="button" class="qz" id="svFly">📜 Gerar o histórico</button></div></div>`:""}</div>`}
+  // 📜 histórico da moto: linha do tempo dos serviços (para mostrar ao comprador). Sem nome nem dados do dono.
+  async function servFlyer(comValor){await viaFontes();const FT='"Anton",Impact,sans-serif',FB='"Roboto Condensed",Arial,sans-serif',AM="#E9B949",BR="#F3EEE4",CZ="#A8A196";
+    const todos=[...M.serv].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),MAX=16,L=todos.slice(-MAX),antes=todos.length-L.length,mf=motoFotoLer(),mt=motoNome(),kmS=Math.max(0,...todos.map(x=>+x.km||0)),ka=Math.max(kmAt()||0,kmS)||null;
+    const W=1080,HT=mf?620:470,IT=132,H=HT+(antes?70:0)+L.length*IT+(comValor?190:140),cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
+    const T=(t,x,y,o={})=>{g.font=`${o.w||400} ${o.s||30}px ${o.f||FB}`;g.fillStyle=o.cor||BR;g.textAlign=o.al||"left";let s=String(t);if(o.max)while(s.length>3&&g.measureText(s).width>o.max)s=s.slice(0,-2)+"…";g.fillText(s,x,y);g.textAlign="left"};
+    g.fillStyle="#0c0b0a";g.fillRect(0,0,W,H);
+    if(mf){await new Promise(r=>{const im=new Image();im.onload=()=>{const k=Math.max(W/im.width,HT/im.height),w=im.width*k,h=im.height*k;g.save();g.beginPath();g.rect(0,0,W,HT);g.clip();g.drawImage(im,(W-w)/2,(HT-h)/2,w,h);g.restore();r()};im.onerror=r;im.src=mf})}
+    const gr=g.createLinearGradient(0,mf?HT*.25:0,0,HT);gr.addColorStop(0,"rgba(12,11,10,"+(mf?0:1)+")");gr.addColorStop(1,"#0c0b0a");g.fillStyle=gr;g.fillRect(0,0,W,HT);
+    g.fillStyle=AM;g.fillRect(60,HT-330,90,8);
+    T("HISTÓRICO DE",60,HT-250,{s:72,f:FT,cor:BR});T("MANUTENÇÃO",60,HT-140,{s:86,f:FT,cor:AM});
+    T(mt||"Minha moto",60,HT-76,{s:36,w:700,cor:BR,max:W-120});
+    T([ka!=null?"km atual: "+nKm(ka):"",todos.length+" serviço"+(todos.length>1?"s":"")+" registrado"+(todos.length>1?"s":"")].filter(Boolean).join("  ·  "),60,HT-30,{s:28,cor:CZ,max:W-120});
+    let y=HT+40;const X=110;
+    if(antes){T(`+ ${antes} serviço${antes>1?"s":""} mais antigo${antes>1?"s":""} no app`,X+50,y+10,{s:26,cor:CZ});y+=70}
+    g.strokeStyle="rgba(233,185,73,.55)";g.lineWidth=6;g.beginPath();g.moveTo(X,y-10);g.lineTo(X,y+(L.length-1)*IT+20);g.stroke();
+    L.forEach((x,i)=>{const yy=y+i*IT,ult=i===L.length-1;
+      g.fillStyle=ult?AM:"#0c0b0a";g.strokeStyle=AM;g.lineWidth=6;g.beginPath();g.arc(X,yy+8,15,0,7);g.fill();g.stroke();
+      T(br(x.d)+(x.km?"  ·  "+nKm(x.km)+" km":""),X+50,yy,{s:28,w:700,cor:AM});
+      {const mx=comValor?W-X-330:W-X-110;let sz=40;g.font=`700 ${sz}px ${FB}`;while(sz>30&&g.measureText(x.s).width>mx){sz-=2;g.font=`700 ${sz}px ${FB}`}   // nome comprido: diminui a letra antes de cortar
+        T(x.s,X+50,yy+44,{s:sz,w:700,cor:BR,max:mx})}
+      if(x.obs)T(x.obs,X+50,yy+84,{s:26,cor:CZ,max:W-X-110});
+      if(comValor)T(R$(+x.v||0),W-60,yy+44,{s:36,w:700,cor:BR,al:"right"})});
+    const FY=H-(comValor?120:80);g.fillStyle="rgba(233,185,73,.4)";g.fillRect(60,FY-40,W-120,2);
+    if(comValor){T("Total investido em manutenção",60,FY+8,{s:30,cor:CZ});T(R$(todos.reduce((t,x)=>t+(+x.v||0),0)),W-60,FY+10,{s:44,f:FT,cor:AM,al:"right"})}
+    T("Histórico registrado pelo proprietário · gerado em "+br(new Date().toISOString().slice(0,10)),60,H-36,{s:22,cor:CZ,max:W-120});
+    const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob)throw 0;const fl=new File([blob],"historico-da-moto.png",{type:"image/png"});
+    try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:"Histórico de manutenção"});return}}catch(e){if(e&&e.name==="AbortError")return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="historico-da-moto.png";document.body.appendChild(a);a.click();a.remove()}
+  function servAcoes(v){const q=x=>v.querySelector(x);if(!q("#svS"))return;
+    q("#svS").onchange=()=>{q("#svOutroL").style.display=q("#svS").value==="Outro"?"":"none";if(q("#svS").value==="Outro")q("#svOutro").focus()};
+    {const f=q("#svF");if(f)f.onchange=()=>{const y=scrollY;servFiltro=f.value;desenha();scrollTo(0,y)}}
+    {const c=q("#svCanc");if(c)c.onclick=()=>{servEd=null;desenha()}}
+    q("#svSalvar").onclick=()=>{let sv=q("#svS").value;if(sv==="Outro")sv=q("#svOutro").value.trim();
+      const d=q("#svD").value,km=parseInt(String(q("#svK").value).split(".").join(""),10)||null,vv=num2(q("#svV").value),obs=q("#svO").value.trim();
+      if(!sv){alert(q("#svS").value==="Outro"?"Escreva qual foi o serviço.":"Escolha o serviço.");return}
+      if(!d){alert("Coloque a data do serviço.");return}
+      if(!(vv>=0)){alert("Coloque o valor gasto (pode ser 0).");return}
+      const o={s:sv,d,km,v:vv,obs};
+      if(servEd!=null){const x=M.serv.find(z=>z.id===servEd);if(x)Object.assign(x,o);servEd=null}else M.serv.push({id:Date.now(),...o});
+      if(sv==="Troca de óleo"&&km&&km>(+M.man.oleo_ult||0))M.man.oleo_ult=km;   // 🛢️ a troca de óleo registrada já atualiza o aviso lá em cima
+      grava(M);desenha();atualizaBadge();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}};
+    v.querySelectorAll("[data-sved]").forEach(b=>b.onclick=()=>{servEd=+b.dataset.sved;desenha();const c=document.getElementById("svS");if(c)c.closest(".card").scrollIntoView({behavior:"smooth",block:"start"})});
+    {const fb=q("#svFly");if(fb)fb.onclick=async()=>{const t=fb.textContent;fb.disabled=true;fb.textContent="⏳ Montando a imagem…";try{await servFlyer(q("#svFlyV").checked)}catch(_){alert("Não consegui montar a imagem agora. Tente de novo.")}fb.disabled=false;fb.textContent=t}}
+    v.querySelectorAll("[data-svdel]").forEach(b=>b.onclick=()=>{if(!confirm("Apagar este serviço?"))return;M.serv=M.serv.filter(x=>String(x.id)!==b.dataset.svdel);grava(M);desenha()})}
   // 🗺️ mapa dos abastecimentos: mês escolhido = todos do mês; "todos os meses" = os 4 últimos com local
   async function absMapa(box,mes){const cv=box.querySelector("#abMapa"),lg=box.querySelector("#abMapaL");if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height;
     const ord=[...M.abs].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),comLoc=a=>a.lat!=null||(a.loc&&a.loc!=="📍 Localização marcada");
@@ -1891,7 +1961,17 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       :`Pontos: km/l de cada abastecimento no mês. Linha verde: média (${dec(media,1)} km/l). O primeiro registro de todos não tem km/l (é o ponto de partida).`}
   function consumo(){const L=[...M.abs].sort((a,b)=>a.km-b.km);L.forEach((a,i)=>{a.kml=i>0&&a.km>L[i-1].km&&a.l>0?(a.km-L[i-1].km)/a.l:null});return L}
   // ---- a aba em três bolinhas: Documentos, Abastecimento e Manutenção (por km) ----
-  const MAN=[["rev","🔧 Revisão"],["oleo","🛢️ Troca de óleo"],["pneu","🛞 Pneus"],["rel","⛓️ Relação / corrente"]];
+  const MAN_TODOS=[["oleo","🛢️ Troca de óleo"],["rev","🔧 Revisão"],["pneu","🛞 Pneus"],["rel","⛓️ Relação / corrente"]];
+  // óleo e revisão sempre aparecem; pneus e relação só se o irmão já tinha preenchido (o resto vai para os serviços)
+  const MAN_VIS=()=>MAN_TODOS.filter(([k])=>k==="oleo"||k==="rev"||(M.man||{})[k+"_ult"]||(M.man||{})[k+"_int"]);
+  const SERV=[["Motor",["Troca de óleo","Filtro de óleo","Filtro de ar","Vela de ignição","Fluido de arrefecimento","Regulagem de válvulas","Limpeza de bicos / injeção","Correia (CVT)"]],
+    ["Freios",["Pastilha de freio dianteira","Pastilha de freio traseira","Disco de freio dianteiro","Disco de freio traseiro","Fluido de freio","Lona de freio traseira"]],
+    ["Transmissão",["Kit relação (coroa, pinhão e corrente)","Lubrificação / ajuste da corrente","Cabo de embreagem","Disco de embreagem"]],
+    ["Pneus e rodas",["Pneu dianteiro","Pneu traseiro","Câmara de ar","Conserto de pneu","Balanceamento","Rolamento de roda"]],
+    ["Suspensão e direção",["Óleo / retentor da bengala","Amortecedor traseiro","Rolamento da caixa de direção"]],
+    ["Elétrica",["Bateria","Lâmpada","Fusível / chicote"]],
+    ["Geral",["Revisão","Lavagem / polimento","Acessório"]]];
+  let servEd=null,servFiltro="todos";
   const PAGA={premmia:{n:"Premmia",rede:"postos BR",pkg:"br.com.petrobras.br.ma02",ios:"1299170535",loc:"Posto BR"},shell:{n:"Shell Box",rede:"postos Shell",pkg:"com.raizen.acelera",ios:"1037433060",loc:"Posto Shell"}};
   const pagaAbrir=k=>{const a=PAGA[k],play=`https://play.google.com/store/apps/details?id=${a.pkg}`,ua=navigator.userAgent;
     if(/Android/i.test(ua))location.href=`intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${a.pkg};S.browser_fallback_url=${encodeURIComponent(play)};end`;
@@ -1908,7 +1988,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
   const prox=k=>{const m=M.man||{};if(k==="rev")return +m.rev_km||null;const u=+m[k+"_ult"],n=+m[k+"_int"];return u>0&&n>0?u+n:null};
   const falta=k=>{const p=prox(k),a=kmAt();return p&&a!=null?p-a:null};
   const nKm=n=>Number(n).toLocaleString("pt-BR");
-  function atualizaBadge(){let n=0;DOCS.forEach(([k])=>{const d=M.docs[k];if(d&&faltam(d)<=30)n++});MAN.forEach(([k])=>{const f=falta(k);if(f!=null&&f<=300)n++});
+  function atualizaBadge(){let n=0;DOCS.forEach(([k])=>{const d=M.docs[k];if(d&&faltam(d)<=30)n++});MAN_VIS().forEach(([k])=>{const f=falta(k);if(f!=null&&f<=300)n++});
     const b=nav.querySelector('[data-aba="moto"]');if(!b)return;let s=b.querySelector(".nav-bdg");if(!s){s=document.createElement("b");s.className="nav-bdg";b.appendChild(s)}
     s.textContent=n;s.hidden=!n;b.setAttribute("aria-label","Minha moto"+(n?`: ${n} ${n===1?"item precisa":"itens precisam"} de atenção`:""));return n}
   function desenha(){const L=consumo(),comK=L.filter(a=>a.kml!=null),mes=new Date().toISOString().slice(0,7),doMes=L.filter(a=>a.d.slice(0,7)===mes);
@@ -1917,7 +1997,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const LF=SEL_AB==="todos"?L:L.filter(a=>a.d.slice(0,7)===SEL_AB),comKF=LF.filter(a=>a.kml!=null),mediaF=comKF.length?comKF.reduce((s,a)=>s+a.kml*a.l,0)/comKF.reduce((s,a)=>s+a.l,0):null;
     const docAl=DOCS.filter(([k])=>M.docs[k]&&faltam(M.docs[k])<=30).length,docOk=DOCS.filter(([k])=>M.docs[k]).length;
     M.emg=M.emg||{};const E=M.emg,emgOk=!!(E.sangue||E.alerg||(E.c||[]).some(c=>c&&c.t));
-    const fs=MAN.map(([k])=>falta(k)).filter(f=>f!=null),manMin=fs.length?Math.min(...fs):null,manAl=fs.filter(f=>f<=300).length,ka=kmAt(),mf=motoFotoLer();
+    const fs=MAN_VIS().map(([k])=>falta(k)).filter(f=>f!=null),manMin=fs.length?Math.min(...fs):null,manAl=fs.filter(f=>f<=300).length,ka=kmAt(),mf=motoFotoLer();
     const bol=(id,ic,r,st,al)=>`<button type="button" class="bol${aberta===id?" on":""}" data-bol="${id}" aria-expanded="${aberta===id}"><i>${ic}</i><b>${r}</b><small${al?' class="al"':""}>${st}</small>${al?'<em></em>':""}</button>`;
     v.innerHTML=`<details class="priv-l"><summary>🔒 Só neste celular · ninguém mais vê</summary><p>Tudo o que você coloca aqui fica <b>só neste celular</b>: não vai para a planilha, nem para a nuvem, nem para o comando. A única exceção é a <b>ficha de emergência</b>, que vai junto com o SOS se você deixar marcado. Se trocar de celular ou desinstalar o app, use o 💾 backup lá embaixo.</p></details>
     <div class="card moto-c"><div class="moto-ft" id="motoFt">${mf?`<img src="${mf}" alt="A minha moto">`:`<span>📸<small>Pôr a foto da moto</small></span>`}</div>
@@ -1962,13 +2042,14 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     
     if(aberta==="via"){viaDesenha(C)}
     if(aberta==="man")C.innerHTML=`<div class="card"><h2>🔧 Manutenção</h2><p class="nota" style="margin:0 0 10px">Tudo por km. O app usa o odômetro do último abastecimento${ka!=null?` (<b>${nKm(ka)} km</b>)`:""} para mostrar quanto falta, e o ícone da Minha moto avisa quando faltar menos de 300 km.</p>
-      ${MAN.map(([k,r])=>{const p=prox(k),f=falta(k),cr=f==null?"#BDB7AA":f<0?"#E26D6B":f<=300?"#E9B949":"#8FD9A3",m=M.man;
+      ${MAN_VIS().map(([k,r])=>{const p=prox(k),f=falta(k),cr=f==null?"#BDB7AA":f<0?"#E26D6B":f<=300?"#E9B949":"#8FD9A3",m=M.man;
         return `<div class="man"><div class="man-t"><b>${r}</b><small style="color:${cr}">${p==null?"–":f==null?"próxima aos "+nKm(p)+" km":f<0?`passou ${nKm(-f)} km`:`faltam ${nKm(f)} km`}</small></div>
         ${k==="rev"?`<div class="mf"><label class="inteiro">Próxima revisão aos (km)<input type="text" inputmode="numeric" data-man="rev_km" value="${m.rev_km||""}" placeholder="Ex.: 25000"></label></div>`
         :`<div class="mf"><label>Última troca aos (km)<input type="text" inputmode="numeric" data-man="${k}_ult" value="${m[k+"_ult"]||""}" placeholder="Ex.: 21000"></label>
           <label>Trocar a cada (km)<input type="text" inputmode="numeric" data-man="${k}_int" value="${m[k+"_int"]||""}" placeholder="${k==="oleo"?"Ex.: 3000":k==="pneu"?"Ex.: 15000":"Ex.: 20000"}"></label></div>`}
-        ${p!=null?`<small class="man-p">Próxima: aos ${nKm(p)} km</small>`:""}</div>`}).join("")}</div>`;
+        ${p!=null?`<small class="man-p">Próxima: aos ${nKm(p)} km</small>`:""}</div>`}).join("")}</div>`+servHTML();
     // ações
+    if(aberta==="man")servAcoes(v);
     v.querySelectorAll("[data-bol]").forEach(b=>b.onclick=()=>{aberta=aberta===b.dataset.bol?null:b.dataset.bol;desenha();const c=document.getElementById("bolC");if(aberta&&c)c.scrollIntoView({behavior:"smooth",block:"start"})});
     const mtIn=v.querySelector("#mtIn"),pega=()=>mtIn.click();v.querySelector("#motoFt").onclick=pega;const tr=v.querySelector("#mtTroca");if(tr)tr.onclick=pega;
     mtIn.onchange=async()=>{const a=mtIn.files&&mtIn.files[0];if(!a)return;try{localStorage.setItem("motofoto_"+D.email,await cartImgProcessar(a));desenha()}catch(_){alert("Não consegui usar essa foto. Tente outra.")}};
@@ -2009,7 +2090,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const bkTexto=comFotos=>"INSANOS-MOTO:"+btoa(unescape(encodeURIComponent(JSON.stringify(comFotos?{...M,foto:fotoLer(),fundo:fundoLer(),cartimg:cartImgLer(),motofoto:motoFotoLer()}:{...M}))));
     const bkRestaurar=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace("INSANOS-MOTO:","").replace(/\s+/g,"")))));if(!o||typeof o!=="object")throw 0;
         if(!confirm(`Restaurar este backup? Ele substitui o que está neste aparelho (${(o.abs||[]).length} abastecimento(s), ${(o.viagens||[]).length} viagem(ns)).`))return;
-        M={docs:o.docs||{},abs:o.abs||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);   // vai para a nuvem também
+        M={docs:o.docs||{},abs:o.abs||[],serv:o.serv||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);   // vai para a nuvem também
         try{if(o.foto)localStorage.setItem("foto_"+D.email,o.foto);if(o.fundo)localStorage.setItem("cartfundo_"+D.email,o.fundo);if(o.cartimg)localStorage.setItem("cartimg_"+D.email,o.cartimg);if(o.motofoto)localStorage.setItem("motofoto_"+D.email,o.motofoto)}catch(_){}
         fotoDesenha();desenha();atualizaBadge();alert("✅ Backup restaurado.")}catch(_){alert("Esse arquivo ou texto não parece um backup válido (pode ter chegado cortado).")}};
     v.querySelector("#bkA").onclick=async()=>{const nome=`insanos-moto-${new Date().toISOString().slice(0,10)}.txt`,f=new File([bkTexto(true)],nome,{type:"text/plain"});   // 📤 arquivo: leve para o WhatsApp (como documento), e-mail ou Drive
