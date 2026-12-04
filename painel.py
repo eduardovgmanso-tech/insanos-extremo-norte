@@ -1356,15 +1356,20 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await cofreKey(st),bytes);return JSON.stringify({v:1,z,iv:b64e(iv),ct:b64e(ct)})};
   const cofreAbre=async(st,dado)=>{const p=JSON.parse(dado),b=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(p.iv)},await cofreKey(st),b64d(p.ct));
     const t=p.z?new TextDecoder().decode(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()):new TextDecoder().decode(b);return JSON.parse(t)};
-  const cofreReq=async o=>{if(!D.cu)throw new Error("sem-url");const ab=new AbortController(),t=setTimeout(()=>ab.abort(),25000);   // ⏱️ no máximo 25 s esperando a nuvem
-    try{const r=await fetch(D.cu,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o),signal:ab.signal});const j=await r.json();if(!j.ok)throw new Error(j.erro||"erro");return j}finally{clearTimeout(t)}};
+  let cofreErro="";   // o motivo do último erro (aparece na mensagem)
+  const cofreReq1=async o=>{if(!D.cu)throw new Error("sem-url");const ab=new AbortController(),t=setTimeout(()=>ab.abort(),40000);   // ⏱️ no máximo 40 s esperando a nuvem
+    let r;try{r=await fetch(D.cu,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o),signal:ab.signal})}
+    catch(e){clearTimeout(t);const x=new Error(e&&e.name==="AbortError"?"a nuvem demorou para responder":navigator.onLine===false?"sem internet":"não consegui falar com a nuvem");x.tenta=1;throw x}
+    clearTimeout(t);let j;try{j=await r.json()}catch(_){const x=new Error("a nuvem estava ocupada");x.tenta=1;throw x}
+    if(!j.ok)throw new Error("a nuvem recusou ("+(j.erro||"erro")+")");return j};
+  const cofreReq=async o=>{try{return await cofreReq1(o)}catch(e){if(!e.tenta)throw e;await new Promise(r=>setTimeout(r,3000));return await cofreReq1(o)}};   // 🔁 tenta de novo sozinho uma vez
   const juntaPor=(a,b)=>{const m=new Map();(a||[]).forEach(x=>m.set(String(x.id),x));(b||[]).forEach(x=>m.set(String(x.id),x));return [...m.values()]};
   let cofreTimer=null,cofreOcupado=false,cofreUltBusca=0;
   const cofreEnviar=async()=>{const st=cofreSt();if(!st||cofreOcupado)return;cofreOcupado=true;
     try{const ts=M._ts||Date.now();await cofreReq({cofre:"gravar",id:st.id,ts,dado:await cofreTranca(st,JSON.parse(JSON.stringify(M)))});st.sync=ts;st.quando=Date.now();cofreGuarda(st);cofreUI();return true}
-    catch(_){return false}finally{cofreOcupado=false}};
+    catch(e){cofreErro=e&&e.message||"";return false}finally{cofreOcupado=false}};
   window.cofreAgenda=()=>{if(!cofreSt())return;clearTimeout(cofreTimer);cofreTimer=setTimeout(()=>cofreBuscar(true),2500)};   // antes de enviar, sempre olha a nuvem (outro aparelho pode ter mexido)
-  const cofreBuscar=async(forca)=>{const st=cofreSt();if(!st)return "";if(cofreOcupado)return "ocupado";if(!forca&&Date.now()-cofreUltBusca<60000)return "";cofreUltBusca=Date.now();cofreOcupado=true;let mandar=false,res="igual";
+  const cofreBuscar=async(forca)=>{const st=cofreSt();if(!st)return "";if(cofreOcupado)return "ocupado";if(!forca&&Date.now()-cofreUltBusca<60000)return "";cofreUltBusca=Date.now();cofreOcupado=true;cofreErro="";try{cofreUI()}catch(_){}let mandar=false,res="igual";
     try{const r=await cofreReq({cofre:"ler",id:st.id});
       if(r.vazio){mandar=true}
       else if(+r.ts>(st.sync||0)){const R=await cofreAbre(st,r.dado),sujo=(M._ts||0)>(st.sync||0);
@@ -1373,13 +1378,17 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
         M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];M.serv=M.serv||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);res="recebido";try{desenha();atualizaBadge()}catch(_){}}
       else if((M._ts||0)>(st.sync||0))mandar=true;
       else{st.quando=Date.now();cofreGuarda(st)}}
-    catch(_){res="erro"}finally{cofreOcupado=false}
-    if(mandar){const ok=await cofreEnviar();res=ok?(res==="recebido"?"juntou":"enviado"):"erro"}try{cofreUI()}catch(_){}return res};
+    catch(e){res="erro";cofreErro=e&&e.message||""}finally{cofreOcupado=false}
+    if(mandar){const ok=await cofreEnviar();res=ok?(res==="recebido"?"juntou":"enviado"):"erro"}
+    if(res==="erro"||forca)cofreMsg={r:res,e:cofreErro,ts:Date.now()};try{cofreUI()}catch(_){}return res};
+  let cofreMsg=null;
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cofreBuscar()});setTimeout(()=>cofreBuscar(true),2000);
   function cofreUI(){const el=document.getElementById("cofreUI");if(!el)return;const st=cofreSt(),hm=t=>t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"–";
     if(!D.cu){el.innerHTML="";return}
+    const M2={igual:"✅ Tudo certo: este aparelho já estava igual à nuvem.",recebido:"✅ Dados recebidos do outro aparelho.",enviado:"✅ Dados deste aparelho enviados para a nuvem.",juntou:"✅ Juntei os dados dos dois aparelhos.",erro:"⚠️ Não sincronizou"};
+    const msg=cofreOcupado?'<p class="nota" style="margin:8px 0 0;color:#BDB7AA">⏳ Sincronizando…</p>':cofreMsg&&Date.now()-cofreMsg.ts<180000?`<p class="nota" style="margin:8px 0 0;color:${cofreMsg.r==="erro"?"#E9B949":"#7fd89f"}">${M2[cofreMsg.r]||M2.igual}${cofreMsg.r==="erro"?`: ${es(cofreMsg.e||"sem resposta")}. Já tentei 2 vezes; tente de novo daqui a pouco.`:""} <small style="color:#8f887d">(${hm(cofreMsg.ts).slice(-5)})</small></p>`:"";
     el.innerHTML=st?`<p style="margin:0 0 6px"><b>🔄 Sincronização ligada</b> neste aparelho · última: ${hm(st.quando)}</p><p class="nota" style="margin:0 0 8px">Ligue também nos seus outros aparelhos, com a <b>mesma senha</b>. As fotos não vão (para elas, use o arquivo).</p>
-        <div class="qbts" style="flex-wrap:wrap"><button type="button" id="cfAgora">🔄 Sincronizar agora</button><button type="button" id="cfDesl">Desligar</button></div>`
+        <div class="qbts" style="flex-wrap:wrap"><button type="button" id="cfAgora"${cofreOcupado?" disabled":""}>${cofreOcupado?"⏳ Sincronizando…":"🔄 Sincronizar agora"}</button><button type="button" id="cfDesl">Desligar</button></div>${msg}`
       :`<p style="margin:0 0 6px"><b>🔄 Sincronizar meus aparelhos</b></p><p class="nota" style="margin:0 0 8px">Os dados (sem as fotos) ficam guardados na nuvem, <b>trancados com uma senha que só você sabe</b>: nem o comando consegue ler. Use a mesma senha no celular e no PC. <b>Se esquecer a senha, os dados da nuvem não podem ser recuperados.</b></p>
         <input type="password" id="cfS1" placeholder="Crie uma senha (mínimo 6 caracteres)" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px;margin-bottom:6px">
         <input type="password" id="cfS2" placeholder="Repita a senha" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px;margin-bottom:8px">
@@ -1387,9 +1396,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const q=s=>el.querySelector(s);
     if(st){q("#cfAgora").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Sincronizando…";
         for(let i=0;i<60&&cofreOcupado;i++)await new Promise(r=>setTimeout(r,500));   // se já estava sincronizando sozinho, espera terminar
-        let r=await cofreBuscar(true);if(r==="ocupado")r="erro";cofreUI();
-        const M2={igual:"✅ Tudo certo: este aparelho já estava igual à nuvem.",recebido:"✅ Dados recebidos do outro aparelho.",enviado:"✅ Dados deste aparelho enviados para a nuvem.",juntou:"✅ Juntei os dados dos dois aparelhos.",erro:"⚠️ Não consegui falar com a nuvem agora (internet?). Tente de novo daqui a pouco."};
-        const m=document.getElementById("cofreUI");if(m)m.insertAdjacentHTML("beforeend",`<p class="nota" style="margin:8px 0 0;color:${r==="erro"?"#E9B949":"#7fd89f"}">${M2[r]||M2.igual}</p>`)};
+        let r=await cofreBuscar(true);if(r==="ocupado"){cofreMsg={r:"erro",e:"outra sincronização ainda estava rodando",ts:Date.now()}}cofreUI()};
+
       q("#cfDesl").onclick=async()=>{const apaga=confirm("Desligar a sincronização neste aparelho.\n\nOK = desligar e APAGAR os dados da nuvem (os outros aparelhos param de sincronizar).\nCancelar = só desligar aqui.");
         if(apaga){try{await cofreReq({cofre:"apagar",id:st.id})}catch(_){}}cofreGuarda(null);cofreUI();alert(apaga?"Sincronização desligada e dados apagados da nuvem.":"Sincronização desligada neste aparelho.")};return}
     q("#cfLiga").onclick=async e=>{const s1=q("#cfS1").value,s2=q("#cfS2").value;if(s1.length<6){alert("A senha precisa ter pelo menos 6 caracteres.");return}if(s1!==s2){alert("As senhas não são iguais.");return}
