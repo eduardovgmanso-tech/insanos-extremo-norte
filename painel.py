@@ -1337,8 +1337,62 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
 
 // ---- 🏍️ Minha moto (só neste celular: documentos e abastecimentos; nada vai para a planilha, a nuvem ou o comando) ----
 (function(){if(document.getElementById("motoV"))return;const K="moto_"+(D.email||"eu");
-  const ler=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(_){return {}}},grava=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(_){alert("Não consegui salvar neste celular.")}};
+  const ler=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(_){return {}}},
+    gravaSem=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(_){alert("Não consegui salvar neste aparelho.")}},
+    grava=o=>{o._ts=Date.now();gravaSem(o);try{cofreAgenda()}catch(_){}};   // 🔄 cada alteração vai para a nuvem (se a sincronização estiver ligada)
   let M=ler();M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];
+  // ---- 🔄 sincronizar meus aparelhos: os dados vão TRANCADOS com a senha do irmão (ninguém mais lê); as fotos não vão ----
+  const CK="cofre_"+(D.email||"eu"),b64e=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)},b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+  const cofreSt=()=>{try{return JSON.parse(localStorage.getItem(CK)||"null")}catch(_){return null}},cofreGuarda=o=>{try{o?localStorage.setItem(CK,JSON.stringify(o)):localStorage.removeItem(CK)}catch(_){}};
+  const cofreChave=async senha=>{const e=String(D.email||"").toLowerCase(),te=new TextEncoder();
+    const base=await crypto.subtle.importKey("raw",te.encode(senha),"PBKDF2",false,["deriveBits"]);
+    const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:te.encode("insanos-cofre|"+e),iterations:250000,hash:"SHA-256"},base,256);
+    const idb=await crypto.subtle.digest("SHA-256",te.encode("id|"+e+"|"+b64e(bits)));
+    return {k:b64e(bits),id:[...new Uint8Array(idb)].map(x=>x.toString(16).padStart(2,"0")).join("")}};
+  const cofreKey=st=>crypto.subtle.importKey("raw",b64d(st.k),"AES-GCM",false,["encrypt","decrypt"]);
+  const zip=async(txt,modo)=>{if(!window.CompressionStream)return null;const s=new Blob([txt]).stream().pipeThrough(modo==="c"?new CompressionStream("gzip"):new DecompressionStream("gzip"));return new Uint8Array(await new Response(s).arrayBuffer())};
+  const cofreTranca=async(st,o)=>{let j=JSON.stringify(o);if(j.length>380000){o=JSON.parse(j);(o.viagens||[]).forEach(x=>{delete x.pts});j=JSON.stringify(o)}   // grande demais: vai sem o desenho das rotas
+    let bytes=new TextEncoder().encode(j),z=0;try{const c=await zip(j,"c");if(c){bytes=c;z=1}}catch(_){}
+    const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await cofreKey(st),bytes);return JSON.stringify({v:1,z,iv:b64e(iv),ct:b64e(ct)})};
+  const cofreAbre=async(st,dado)=>{const p=JSON.parse(dado),b=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(p.iv)},await cofreKey(st),b64d(p.ct));
+    const t=p.z?new TextDecoder().decode(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()):new TextDecoder().decode(b);return JSON.parse(t)};
+  const cofreReq=async o=>{if(!D.cu)throw new Error("sem-url");const r=await fetch(D.cu,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});const j=await r.json();if(!j.ok)throw new Error(j.erro||"erro");return j};
+  const juntaPor=(a,b)=>{const m=new Map();(a||[]).forEach(x=>m.set(String(x.id),x));(b||[]).forEach(x=>m.set(String(x.id),x));return [...m.values()]};
+  let cofreTimer=null,cofreOcupado=false,cofreUltBusca=0;
+  const cofreEnviar=async()=>{const st=cofreSt();if(!st||cofreOcupado)return;cofreOcupado=true;
+    try{const ts=M._ts||Date.now();await cofreReq({cofre:"gravar",id:st.id,ts,dado:await cofreTranca(st,JSON.parse(JSON.stringify(M)))});st.sync=ts;st.quando=Date.now();cofreGuarda(st);cofreUI()}
+    catch(_){}finally{cofreOcupado=false}};
+  window.cofreAgenda=()=>{if(!cofreSt())return;clearTimeout(cofreTimer);cofreTimer=setTimeout(()=>cofreBuscar(true),2500)};   // antes de enviar, sempre olha a nuvem (outro aparelho pode ter mexido)
+  const cofreBuscar=async(forca)=>{const st=cofreSt();if(!st||cofreOcupado)return;if(!forca&&Date.now()-cofreUltBusca<60000)return;cofreUltBusca=Date.now();cofreOcupado=true;let mandar=false;
+    try{const r=await cofreReq({cofre:"ler",id:st.id});
+      if(r.vazio){mandar=true}
+      else if(+r.ts>(st.sync||0)){const R=await cofreAbre(st,r.dado),sujo=(M._ts||0)>(st.sync||0);
+        let N=R;if(sujo){const novo=(M._ts||0)>(R._ts||0)?M:R;   // mexeram nos dois aparelhos: junta os registros e fica com o resto do mais novo
+          N={...novo,abs:juntaPor(R.abs,M.abs),viagens:juntaPor(R.viagens,M.viagens),_ts:Math.max(M._ts||0,R._ts||0)};mandar=true}
+        M=N;M.docs=M.docs||{};M.abs=M.abs||[];M.viagens=M.viagens||[];gravaSem(M);st.sync=+r.ts;st.quando=Date.now();cofreGuarda(st);try{desenha();atualizaBadge()}catch(_){}}
+      else if((M._ts||0)>(st.sync||0))mandar=true;
+      else{st.quando=Date.now();cofreGuarda(st)}}
+    catch(_){}finally{cofreOcupado=false}
+    if(mandar)await cofreEnviar();try{cofreUI()}catch(_){}};
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cofreBuscar()});setTimeout(()=>cofreBuscar(true),2000);
+  function cofreUI(){const el=document.getElementById("cofreUI");if(!el)return;const st=cofreSt(),hm=t=>t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"–";
+    if(!D.cu){el.innerHTML="";return}
+    el.innerHTML=st?`<p style="margin:0 0 6px"><b>🔄 Sincronização ligada</b> neste aparelho · última: ${hm(st.quando)}</p><p class="nota" style="margin:0 0 8px">Ligue também nos seus outros aparelhos, com a <b>mesma senha</b>. As fotos não vão (para elas, use o arquivo).</p>
+        <div class="qbts" style="flex-wrap:wrap"><button type="button" id="cfAgora">🔄 Sincronizar agora</button><button type="button" id="cfDesl">Desligar</button></div>`
+      :`<p style="margin:0 0 6px"><b>🔄 Sincronizar meus aparelhos</b></p><p class="nota" style="margin:0 0 8px">Os dados (sem as fotos) ficam guardados na nuvem, <b>trancados com uma senha que só você sabe</b>: nem o comando consegue ler. Use a mesma senha no celular e no PC. <b>Se esquecer a senha, os dados da nuvem não podem ser recuperados.</b></p>
+        <input type="password" id="cfS1" placeholder="Crie uma senha (mínimo 6 caracteres)" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px;margin-bottom:6px">
+        <input type="password" id="cfS2" placeholder="Repita a senha" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:16px;margin-bottom:8px">
+        <div class="qbts"><button type="button" class="qz" id="cfLiga">🔄 Ligar a sincronização</button></div>`;
+    const q=s=>el.querySelector(s);
+    if(st){q("#cfAgora").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Sincronizando…";await cofreBuscar(true);cofreUI()};
+      q("#cfDesl").onclick=async()=>{const apaga=confirm("Desligar a sincronização neste aparelho.\n\nOK = desligar e APAGAR os dados da nuvem (os outros aparelhos param de sincronizar).\nCancelar = só desligar aqui.");
+        if(apaga){try{await cofreReq({cofre:"apagar",id:st.id})}catch(_){}}cofreGuarda(null);cofreUI();alert(apaga?"Sincronização desligada e dados apagados da nuvem.":"Sincronização desligada neste aparelho.")};return}
+    q("#cfLiga").onclick=async e=>{const s1=q("#cfS1").value,s2=q("#cfS2").value;if(s1.length<6){alert("A senha precisa ter pelo menos 6 caracteres.");return}if(s1!==s2){alert("As senhas não são iguais.");return}
+      const b=e.currentTarget;b.disabled=true;b.textContent="⏳ Ligando…";
+      try{const c=await cofreChave(s1),r=await cofreReq({cofre:"ler",id:c.id});
+        if(r.vazio&&!confirm("Não achei dados na nuvem com essa senha.\n\nSe é a primeira vez, toque em OK para começar a guardar a partir deste aparelho.\nSe você já ligou em outro aparelho, toque em Cancelar e confira a senha.")){b.disabled=false;b.textContent="🔄 Ligar a sincronização";return}
+        cofreGuarda({id:c.id,k:c.k,sync:0,quando:0});M._ts=M._ts||1;await cofreBuscar(true);alert("✅ Sincronização ligada.")}
+      catch(_){alert("Não consegui ligar agora (sem internet?). Tente de novo.");b.disabled=false;b.textContent="🔄 Ligar a sincronização"}}}
   const num=v=>{const n=parseFloat(String(v||"").trim().split(".").join("").split(",").join("."));return isFinite(n)?n:NaN};   // aceita 6,29 e 1.234,56
   const num2=v=>{const t=String(v||"").trim();return t.indexOf(",")>=0?num(t):parseFloat(t)};
   const R$=v=>"R$ "+Number(v).toFixed(2).split(".").join(","),dec=(v,c)=>Number(v).toFixed(c).split(".").join(",");
@@ -1840,7 +1894,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       <div class="qbts" style="flex-wrap:wrap"><button class="qz" id="bkA">📤 Salvar em arquivo</button><button id="bkAR">📂 Restaurar de arquivo</button></div>
       <p class="nota" style="margin:6px 0 10px">O arquivo leva tudo, com as fotos. Mande para você mesmo no WhatsApp (como documento), no e-mail ou no Google Drive; no PC, baixe e use <b>Restaurar de arquivo</b>.</p>
       <div class="qbts" style="flex-wrap:wrap"><button id="bkC">📋 Copiar (texto, sem fotos)</button><button id="bkR">📥 Colar backup</button></div>
-      <input type="file" accept=".txt,.json,text/plain,application/json" hidden id="bkIn"></div>
+      <input type="file" accept=".txt,.json,text/plain,application/json" hidden id="bkIn">
+      <div id="cofreUI" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(236,231,220,.12)"></div></div>
     <input type="file" accept="image/*" hidden id="mtIn">`;
     const C=v.querySelector("#bolC");
     if(aberta==="doc")C.innerHTML=`<div class="card"><h2>📄 Documentos</h2><p class="nota" style="margin:0 0 6px">Coloque os vencimentos: o ícone da Minha moto avisa 30 dias antes.</p>
@@ -1914,7 +1969,7 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     const bkTexto=comFotos=>"INSANOS-MOTO:"+btoa(unescape(encodeURIComponent(JSON.stringify(comFotos?{...M,foto:fotoLer(),fundo:fundoLer(),cartimg:cartImgLer(),motofoto:motoFotoLer()}:{...M}))));
     const bkRestaurar=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace("INSANOS-MOTO:","").replace(/\s+/g,"")))));if(!o||typeof o!=="object")throw 0;
         if(!confirm(`Restaurar este backup? Ele substitui o que está neste aparelho (${(o.abs||[]).length} abastecimento(s), ${(o.viagens||[]).length} viagem(ns)).`))return;
-        M={docs:o.docs||{},abs:o.abs||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);
+        M={docs:o.docs||{},abs:o.abs||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);   // vai para a nuvem também
         try{if(o.foto)localStorage.setItem("foto_"+D.email,o.foto);if(o.fundo)localStorage.setItem("cartfundo_"+D.email,o.fundo);if(o.cartimg)localStorage.setItem("cartimg_"+D.email,o.cartimg);if(o.motofoto)localStorage.setItem("motofoto_"+D.email,o.motofoto)}catch(_){}
         fotoDesenha();desenha();atualizaBadge();alert("✅ Backup restaurado.")}catch(_){alert("Esse arquivo ou texto não parece um backup válido (pode ter chegado cortado).")}};
     v.querySelector("#bkA").onclick=async()=>{const nome=`insanos-moto-${new Date().toISOString().slice(0,10)}.txt`,f=new File([bkTexto(true)],nome,{type:"text/plain"});   // 📤 arquivo: leve para o WhatsApp (como documento), e-mail ou Drive
@@ -1923,7 +1978,8 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     v.querySelector("#bkAR").onclick=()=>{const i=v.querySelector("#bkIn");i.value="";i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>bkRestaurar(r.result);r.readAsText(f)};i.click()};
     v.querySelector("#bkC").onclick=async()=>{const t=bkTexto(false);   // texto leve (sem fotos): não trava o WhatsApp
       try{await navigator.clipboard.writeText(t);alert("Backup copiado (sem as fotos). Cole numa conversa sua no WhatsApp para guardar.")}catch(_){prompt("Copie o backup:",t)}};
-    v.querySelector("#bkR").onclick=()=>{const t=prompt("Cole aqui o backup (começa com INSANOS-MOTO:)");if(t)bkRestaurar(t)}}
+    v.querySelector("#bkR").onclick=()=>{const t=prompt("Cole aqui o backup (começa com INSANOS-MOTO:)");if(t)bkRestaurar(t)};
+    cofreUI()}
   atualizaBadge()})();
 
 
@@ -2316,7 +2372,7 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
         lista = lambda evs: [[e["d"], e["e"], conta(e["p"][i], i, e["d"])] + ([JUST[(e["d"], e["e"].strip().lower())][m["n"]]]
                               if m["n"] in JUST.get((e["d"], e["e"].strip().lower()), {}) else []) for e in sorted(evs, key=lambda x: x["d"], reverse=True)
                              if e["d"].startswith(ano) and conta(e["p"][i], i, e["d"]) is not None]
-        dados = {"email": email, "push": MEU_PUSH, "n": m["n"], "c": m.get("c", ""), "ent": m.get("ent", ""), "reinst": AVISO_REINSTALAR if AVISO_REINSTALAR.get("quem") == "todos" else None,
+        dados = {"email": email, "push": MEU_PUSH, "cu": (NUVEM or {}).get("url", ""), "n": m["n"], "c": m.get("c", ""), "ent": m.get("ent", ""), "reinst": AVISO_REINSTALAR if AVISO_REINSTALAR.get("quem") == "todos" else None,
                  "sede": str(DIV.get("sede_endereco", "")), "sede_n": str(DIV.get("sede_local", "")),
                  "mens": ({"st": PAG_MEU.get("st", {}).get(m["n"], ""), "lk": PAG_MEU.get("lk", {}).get(m["n"], ""), "venc": PAG_MEU.get("venc", ""),
                            "adm": next((x["n"] for x in membros if str(x.get("c", "")).strip().lower().startswith("adm")), "")} if PAG_MEU else None),
