@@ -1836,8 +1836,11 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       <p class="nota" style="margin:8px 0 0">A foto da moto aparece também na sua carteirinha.</p></div>
     <div class="bols">${bol("doc","📄","Documentos",docAl?`⚠️ ${docAl} vence logo`:docOk?"Em dia":"Cadastrar",docAl)}${bol("abs","⛽","Abastecimento",media?dec(media,1)+" km/l":L.length?L.length+" registro":"Registrar",0)}${bol("via","🗺️","Viagens",M.viagens.length?`${M.viagens.length} planejada${M.viagens.length>1?"s":""}`:"Planejar",0)}${bol("man","🔧","Manutenção",manMin==null?(ka==null?"Abasteça 1ª vez":"Cadastrar"):manMin<0?`⚠️ passou ${nKm(-manMin)} km`:`faltam ${nKm(manMin)} km`,manAl)}</div>
     <div id="bolC"></div>
-    <div class="card"><h2>💾 Backup</h2><p class="nota" style="margin:0 0 8px">Guarde uma cópia (por exemplo, mandando para você mesmo no WhatsApp) para não perder os dados ao trocar de celular.</p>
-      <div class="qbts"><button id="bkC">📋 Copiar backup</button><button id="bkR">📥 Restaurar backup</button></div></div>
+    <div class="card"><h2>💾 Backup</h2><p class="nota" style="margin:0 0 8px">Guarde uma cópia para não perder os dados ao trocar de celular, ou para levar para o PC.</p>
+      <div class="qbts" style="flex-wrap:wrap"><button class="qz" id="bkA">📤 Salvar em arquivo</button><button id="bkAR">📂 Restaurar de arquivo</button></div>
+      <p class="nota" style="margin:6px 0 10px">O arquivo leva tudo, com as fotos. Mande para você mesmo no WhatsApp (como documento), no e-mail ou no Google Drive; no PC, baixe e use <b>Restaurar de arquivo</b>.</p>
+      <div class="qbts" style="flex-wrap:wrap"><button id="bkC">📋 Copiar (texto, sem fotos)</button><button id="bkR">📥 Colar backup</button></div>
+      <input type="file" accept=".txt,.json,text/plain,application/json" hidden id="bkIn"></div>
     <input type="file" accept="image/*" hidden id="mtIn">`;
     const C=v.querySelector("#bolC");
     if(aberta==="doc")C.innerHTML=`<div class="card"><h2>📄 Documentos</h2><p class="nota" style="margin:0 0 6px">Coloque os vencimentos: o ícone da Minha moto avisa 30 dias antes.</p>
@@ -1908,12 +1911,19 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
           b.textContent="📍";if(t){inp.value=t}else alert("Não consegui achar o local agora. Escreva o nome do posto, se quiser.")},
           ()=>{b.textContent="📍";alert("Não consegui a localização. Libere a localização para o app nas configurações do celular.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
       v.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Apagar este abastecimento?"))return;M.abs=M.abs.filter(a=>String(a.id)!==b.dataset.del);grava(M);desenha();atualizaBadge()})}
-    v.querySelector("#bkC").onclick=async()=>{const t="INSANOS-MOTO:"+btoa(unescape(encodeURIComponent(JSON.stringify({...M,foto:fotoLer(),fundo:fundoLer(),cartimg:cartImgLer(),motofoto:motoFotoLer()}))));
-      try{await navigator.clipboard.writeText(t);alert("Backup copiado. Cole numa conversa sua no WhatsApp para guardar.")}catch(_){prompt("Copie o backup:",t)}};
-    v.querySelector("#bkR").onclick=()=>{const t=prompt("Cole aqui o backup (começa com INSANOS-MOTO:)");if(!t)return;
-      try{const o=JSON.parse(decodeURIComponent(escape(atob(t.trim().replace("INSANOS-MOTO:","")))));if(!o||typeof o!=="object")throw 0;M={docs:o.docs||{},abs:o.abs||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);
+    const bkTexto=comFotos=>"INSANOS-MOTO:"+btoa(unescape(encodeURIComponent(JSON.stringify(comFotos?{...M,foto:fotoLer(),fundo:fundoLer(),cartimg:cartImgLer(),motofoto:motoFotoLer()}:{...M}))));
+    const bkRestaurar=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace("INSANOS-MOTO:","").replace(/\s+/g,"")))));if(!o||typeof o!=="object")throw 0;
+        if(!confirm(`Restaurar este backup? Ele substitui o que está neste aparelho (${(o.abs||[]).length} abastecimento(s), ${(o.viagens||[]).length} viagem(ns)).`))return;
+        M={docs:o.docs||{},abs:o.abs||[],man:o.man||{},moto:o.moto||{},viagens:o.viagens||[],emg:o.emg||M.emg};grava(M);
         try{if(o.foto)localStorage.setItem("foto_"+D.email,o.foto);if(o.fundo)localStorage.setItem("cartfundo_"+D.email,o.fundo);if(o.cartimg)localStorage.setItem("cartimg_"+D.email,o.cartimg);if(o.motofoto)localStorage.setItem("motofoto_"+D.email,o.motofoto)}catch(_){}
-        fotoDesenha();desenha();atualizaBadge();alert("Backup restaurado.")}catch(_){alert("Esse texto não parece um backup válido.")}}}
+        fotoDesenha();desenha();atualizaBadge();alert("✅ Backup restaurado.")}catch(_){alert("Esse arquivo ou texto não parece um backup válido (pode ter chegado cortado).")}};
+    v.querySelector("#bkA").onclick=async()=>{const nome=`insanos-moto-${new Date().toISOString().slice(0,10)}.txt`,f=new File([bkTexto(true)],nome,{type:"text/plain"});   // 📤 arquivo: leve para o WhatsApp (como documento), e-mail ou Drive
+      try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Backup da Minha moto"});return}}catch(e){if(e&&e.name==="AbortError")return}
+      const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+    v.querySelector("#bkAR").onclick=()=>{const i=v.querySelector("#bkIn");i.value="";i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>bkRestaurar(r.result);r.readAsText(f)};i.click()};
+    v.querySelector("#bkC").onclick=async()=>{const t=bkTexto(false);   // texto leve (sem fotos): não trava o WhatsApp
+      try{await navigator.clipboard.writeText(t);alert("Backup copiado (sem as fotos). Cole numa conversa sua no WhatsApp para guardar.")}catch(_){prompt("Copie o backup:",t)}};
+    v.querySelector("#bkR").onclick=()=>{const t=prompt("Cole aqui o backup (começa com INSANOS-MOTO:)");if(t)bkRestaurar(t)}}
   atualizaBadge()})();
 
 
