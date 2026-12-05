@@ -1869,8 +1869,10 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
         <div class="qbts"><button type="button" class="qz" id="svFly">📜 Gerar o histórico</button></div></div>`:""}</div>`}
   // 📜 histórico da moto: linha do tempo dos serviços (para mostrar ao comprador). Sem nome nem dados do dono.
   async function servFlyer(comValor){await viaFontes();const FT='"Anton",Impact,sans-serif',FB='"Roboto Condensed",Arial,sans-serif',AM="#E9B949",BR="#F3EEE4",CZ="#A8A196";
-    const todos=[...M.serv].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),MAX=16,L=todos.slice(-MAX),antes=todos.length-L.length,mf=motoFotoLer(),mt=motoNome(),kmS=Math.max(0,...todos.map(x=>+x.km||0)),ka=Math.max(kmAt()||0,kmS)||null;
-    const W=1080,HT=mf?620:470,IT=132,H=HT+(antes?70:0)+L.length*IT+(comValor?190:140),cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
+    const todos=[...M.serv].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id),MAX=24,L=todos.slice(-MAX),antes=todos.length-L.length,mf=motoFotoLer(),mt=motoNome(),kmS=Math.max(0,...todos.map(x=>+x.km||0)),ka=Math.max(kmAt()||0,kmS)||null;
+    const kml=kmlMedia(),nAb=consumo().filter(a=>a.kml!=null).length,temRodape=comValor||kml;
+    // 📜 duas colunas: a da esquerda começa nos mais antigos e a da direita continua
+    const W=1080,HT=mf?620:470,IT=comValor?178:142,NL=Math.ceil(L.length/2),CW=(W-120-40)/2,H=HT+(antes?60:0)+NL*IT+40+(temRodape?170:0)+70,cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
     const T=(t,x,y,o={})=>{g.font=`${o.w||400} ${o.s||30}px ${o.f||FB}`;g.fillStyle=o.cor||BR;g.textAlign=o.al||"left";let s=String(t);if(o.max)while(s.length>3&&g.measureText(s).width>o.max)s=s.slice(0,-2)+"…";g.fillText(s,x,y);g.textAlign="left"};
     g.fillStyle="#0c0b0a";g.fillRect(0,0,W,H);
     if(mf){await new Promise(r=>{const im=new Image();im.onload=()=>{const k=Math.max(W/im.width,HT/im.height),w=im.width*k,h=im.height*k;g.save();g.beginPath();g.rect(0,0,W,HT);g.clip();g.drawImage(im,(W-w)/2,(HT-h)/2,w,h);g.restore();r()};im.onerror=r;im.src=mf})}
@@ -1879,19 +1881,25 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     T("HISTÓRICO DE",60,HT-250,{s:72,f:FT,cor:BR});T("MANUTENÇÃO",60,HT-140,{s:86,f:FT,cor:AM});
     T(mt||"Minha moto",60,HT-76,{s:36,w:700,cor:BR,max:W-120});
     T([ka!=null?"km atual: "+nKm(ka):"",todos.length+" serviço"+(todos.length>1?"s":"")+" registrado"+(todos.length>1?"s":"")].filter(Boolean).join("  ·  "),60,HT-30,{s:28,cor:CZ,max:W-120});
-    let y=HT+40;const X=110;
-    if(antes){T(`+ ${antes} serviço${antes>1?"s":""} mais antigo${antes>1?"s":""} no app`,X+50,y+10,{s:26,cor:CZ});y+=70}
-    g.strokeStyle="rgba(233,185,73,.55)";g.lineWidth=6;g.beginPath();g.moveTo(X,y-10);g.lineTo(X,y+(L.length-1)*IT+20);g.stroke();
-    L.forEach((x,i)=>{const yy=y+i*IT,ult=i===L.length-1;
-      g.fillStyle=ult?AM:"#0c0b0a";g.strokeStyle=AM;g.lineWidth=6;g.beginPath();g.arc(X,yy+8,15,0,7);g.fill();g.stroke();
-      T(br(x.d)+(x.km?"  ·  "+nKm(x.km)+" km":""),X+50,yy,{s:28,w:700,cor:AM});
-      {const mx=comValor?W-X-330:W-X-110;let sz=40;g.font=`700 ${sz}px ${FB}`;while(sz>30&&g.measureText(x.s).width>mx){sz-=2;g.font=`700 ${sz}px ${FB}`}   // nome comprido: diminui a letra antes de cortar
-        T(x.s,X+50,yy+44,{s:sz,w:700,cor:BR,max:mx})}
-      {const sub=[x.obs||"",x.loc?"📍 "+x.loc:""].filter(Boolean).join("   ");if(sub)T(sub,X+50,yy+84,{s:26,cor:CZ,max:W-X-110})}
-      if(comValor)T(R$(+x.v||0),W-60,yy+44,{s:36,w:700,cor:BR,al:"right"})});
-    const FY=H-(comValor?120:80);g.fillStyle="rgba(233,185,73,.4)";g.fillRect(60,FY-40,W-120,2);
-    if(comValor){T("Total investido em manutenção",60,FY+8,{s:30,cor:CZ});T(R$(todos.reduce((t,x)=>t+(+x.v||0),0)),W-60,FY+10,{s:44,f:FT,cor:AM,al:"right"})}
-    T("Histórico registrado pelo proprietário · gerado em "+br(new Date().toISOString().slice(0,10)),60,H-36,{s:22,cor:CZ,max:W-120});
+    let y=HT+40;
+    if(antes){T(`+ ${antes} serviço${antes>1?"s":""} mais antigo${antes>1?"s":""} no app`,60,y+6,{s:26,cor:CZ});y+=60}
+    [L.slice(0,NL),L.slice(NL)].forEach((C,ci)=>{if(!C.length)return;const X=60+ci*(CW+40)+16,TX=X+36,MX=CW-52;
+      g.strokeStyle="rgba(233,185,73,.55)";g.lineWidth=5;g.beginPath();g.moveTo(X,y-6);g.lineTo(X,y+(C.length-1)*IT+16);g.stroke();
+      C.forEach((x,i)=>{const yy=y+i*IT,ult=ci*NL+i===L.length-1;
+        g.fillStyle=ult?AM:"#0c0b0a";g.strokeStyle=AM;g.lineWidth=5;g.beginPath();g.arc(X,yy+6,12,0,7);g.fill();g.stroke();
+        T(br(x.d)+(x.km?"  ·  "+nKm(x.km)+" km":""),TX,yy+12,{s:24,w:700,cor:AM,max:MX});
+        {let sz=32;g.font=`700 ${sz}px ${FB}`;while(sz>24&&g.measureText(x.s).width>MX){sz-=2;g.font=`700 ${sz}px ${FB}`}   // nome comprido: diminui a letra antes de cortar
+          T(x.s,TX,yy+50,{s:sz,w:700,cor:BR,max:MX})}
+        if(x.obs)T(x.obs,TX,yy+82,{s:22,cor:CZ,max:MX});
+        if(x.loc)T("📍 "+x.loc,TX,yy+(x.obs?110:82),{s:22,cor:CZ,max:MX});
+        if(comValor)T(R$(+x.v||0),TX,yy+(x.obs&&x.loc?146:x.obs||x.loc?118:90),{s:28,w:700,cor:BR})})});
+    // rodapé: total investido e consumo médio
+    if(temRodape){const FY=HT+(antes?60:0)+NL*IT+40;g.fillStyle="rgba(233,185,73,.4)";g.fillRect(60,FY,W-120,2);
+      const caixas=[comValor?["TOTAL INVESTIDO",R$(todos.reduce((t,x)=>t+(+x.v||0),0)),"em manutenção"]:null,kml?["CONSUMO MÉDIO",dec(kml,1)+" km/l",`média de ${nAb} abastecimento${nAb>1?"s":""}`]:null].filter(Boolean);
+      const bw=(W-120-(caixas.length-1)*30)/caixas.length;
+      caixas.forEach(([t1,v,t2],k)=>{const bx=60+k*(bw+30),by=FY+28;g.fillStyle="rgba(233,185,73,.08)";g.strokeStyle="rgba(233,185,73,.35)";g.lineWidth=2;g.beginPath();g.roundRect?g.roundRect(bx,by,bw,130,18):g.rect(bx,by,bw,130);g.fill();g.stroke();
+        T(t1,bx+26,by+38,{s:22,w:700,cor:CZ});T(v,bx+26,by+84,{s:46,f:FT,cor:AM,max:bw-52});T(t2,bx+26,by+108,{s:20,cor:CZ,max:bw-52})})}
+    T("Histórico registrado pelo proprietário · gerado em "+br(new Date().toISOString().slice(0,10)),60,H-30,{s:22,cor:CZ,max:W-120});
     const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob)throw 0;const fl=new File([blob],"historico-da-moto.png",{type:"image/png"});
     try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:"Histórico de manutenção"});return}}catch(e){if(e&&e.name==="AbortError")return}
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="historico-da-moto.png";document.body.appendChild(a);a.click();a.remove()}
