@@ -800,6 +800,7 @@ body.iz-preencher .wrap > *:not(header):not(#analBar):not(#insZap):not(footer):n
 .lw-just select,.lw-just input{flex:1 1 150px;background:rgba(0,0,0,.45);color:var(--osso);border:1px solid rgba(236,231,220,.25);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;color-scheme:dark}
 .lw-just input[hidden]{display:none}
 .lw-l.falta{box-shadow:inset 3px 0 0 #D25A57}.lw-l.falta .lw-jsel,.lw-l.falta .lw-jtx{border-color:#D25A57}
+.lw-stx{border-color:rgba(185,138,30,.6)!important}
 .lw-jtx{display:block;width:100%;box-sizing:border-box;margin:6px 0 2px;padding:9px 11px;border-radius:10px;border:1px solid rgba(224,116,114,.45);background:rgba(0,0,0,.35);color:var(--osso);font:inherit;font-size:14px}
 .lw-saida{position:sticky;top:12px}
 .lw-bts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -3651,22 +3652,22 @@ const BR="\u0001BR";
 // com UMA linha em branco entre os blocos (os nomes dos blocos não aparecem na lista)
 function blocosPorGrau(ord){return GRUPOS.map(g=>ord.filter(m=>grupoDe(m)===g)).filter(b=>b.length)}
 const ENTRE_GRAUS="\n\n";   // marcador de linha em branco no cabeçalho das listas
-const LEG=["*Legenda:*","✅-Ira","❌-Nao irei(justificativa)","*Dúvidas nos chame no privado*"];
+const LEG=["*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)","*Dúvidas nos chame no privado*"];
 const LW_TIPOS={
  reuniao:{nome:"Reunião",campos:[["titulo","Título","REUNIÃO MENSAL"],["data","Data",""],["hora","Horário",""],...(LW_SEDE?[["sede","Local da reunião","sede",1,"sede"]]:[]),["local","Local","",1,"livre"],["endereco","Endereço","",1,"livre"]],
   corrido:true,
   cab:f=>[`*💀 ${f.titulo} 💀*`,`*🚨🚨🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨🚨🚨*`,SEP,f.data&&`*🗓️Data: ${f.data}*`,f.hora&&`*Horário - ${f.hora}  horas*`,SEP,BR,
    ...(L=>[L.local&&`*📍-Local: ${L.local}*`,L.endereco&&`*📍-Endereço : ${L.endereco}*`,lwMapa(L.endereco||L.local)])(lwSede(f)),BR,SEP,
-   "*Legenda:*","✅-Ira","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
+   "*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  evento:{nome:"Evento / Bonde",campos:[["titulo","Título","BONDE",1],["sub","Subtítulo (opcional)","",1],["data","Data",""],["destino","Destino",""],["local","Local / endereço","",1],["mapa","Link do mapa (opcional: se vazio, é gerado pelo local)","",1],
    ["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["conc_cheg","Concentração (horário)",""],["conc_saida","Saída (horário)",""],["obs","Observações","",1,"area"]],
   cab:f=>[`*🇧🇷💀${f.titulo}💀🇧🇷*`,`*🚨🚨🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨🚨🚨*`,f.sub&&`🔥 ${f.sub}🔥`,BR,SEP,f.data&&`*🗓️ Data: ${f.data}*`,SEP,BR,
    f.destino&&`*DESTINO: ${f.destino}*`,f.local&&`*📍- Local: ${f.local}*`,lwMapa(f.local,f.mapa),SEP,BR,
    (f.pe||f.pe_end)&&"*📍 Concentração do Bonde*",f.pe&&`*P.E:  ${f.pe}*`,f.pe_end&&`*${f.pe_end}*`,lwMapa(f.pe_end||f.pe,f.pe_mapa),(f.conc_cheg||f.conc_saida)&&`*CONCENTRAÇÃO: ${lwHh(f.conc_cheg)}${f.conc_saida?" SAIDA "+lwHh(f.conc_saida):""} (sem atrasos)*`,SEP,BR,
-   f.obs&&`*Obs: ${f.obs}*`,BR,SEP,"*Legenda:*","✅-Ira","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
+   f.obs&&`*Obs: ${f.obs}*`,BR,SEP,"*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  social:{nome:"Ação Social",campos:[["titulo","Título","Ação Social"],["nome","Nome da ação / instituição",""],["local","Local","",1],["mapa","Link do mapa (opcional: se vazio, é gerado pelo local)","",1],["data","Data",""],["hora","Hora",""],["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["pe_hora","Horário no P.E.",""],["pe_saida","Saída do P.E.",""]],
   cab:f=>["*🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨*",`*${f.titulo}*`,f.base&&`*${f.base}*`,SEP,f.nome&&`*${f.nome}*`,f.local&&`*Local: ${f.local}*`,lwMapa(f.local,f.mapa),SEP,f.data&&`*Data: ${f.data}*`,f.hora&&`*Hora: ${f.hora}*`,SEP,
-   f.pe&&`*PE:${f.pe}*`,f.pe_end&&`*📍-Endereço do PE: ${f.pe_end}*`,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",(f.pe_hora||f.pe_saida)&&`*Horario:${f.pe_hora||""}${f.pe_saida?" saída "+f.pe_saida:""}*`,SEP,"*Legenda:*","*✅-Ira*","*❌-Nao irei(justificativa)*","*Dúvidas nos chame no privado*"]},
+   f.pe&&`*PE:${f.pe}*`,f.pe_end&&`*📍-Endereço do PE: ${f.pe_end}*`,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",(f.pe_hora||f.pe_saida)&&`*Horario:${f.pe_hora||""}${f.pe_saida?" saída "+f.pe_saida:""}*`,SEP,"*Legenda:*","*✅-Ira*","*🛠️-Staff*","*❌-Nao irei(justificativa)*","*Dúvidas nos chame no privado*"]},
  pub:{nome:"PUB",campos:[["titulo","Título","PUB "+"Extremo Norte".toUpperCase()],["data","Data",""],["hora","Horário",""],["local","Local",""],["endereco","Endereço","",1],["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["pe_chegada","Chegada no P.E. (horário)",""],["pe_saida","Saída do P.E. (horário)",""],["v_int","Valor integrante (R$)",""],["v_conv","Valor cunhada/convidado (R$)",""],
    ["convite","Convite","",1,"area"],["pix_nome","Pix: nome",""],["pix_chave","Pix: chave",""]],
   marcas:["✅","✅ 💵","✅ 🐆","✅ 🐆💵","❌"],
@@ -3740,6 +3741,10 @@ function lwMarcasGuardar(){try{localStorage.setItem("lw_m_"+lw.tipo,JSON.stringi
 function lwJustCarregar(t){let v={};try{v=JSON.parse(localStorage.getItem("lw_j_"+t)||"{}")}catch(e){}return v}
 // justificativa de quem não vai (❌)
 const LW_JUST=["Trabalho","Família","Não Respondeu","Viagem"];
+// 🛠️ staff = presença garantida (conta como "vai"); a observação fica embaixo do nome, como a justificativa do ❌
+const LW_ST="🛠️";const lwVai=v=>{v=String(v||"");return v.startsWith("✅")||v.startsWith(LW_ST)};
+function lwMarcas(){const m=LW_TIPOS[lw.tipo].marcas||["✅","❌"];if(m.includes(LW_ST))return m;const i=m.indexOf("❌");return i<0?[...m,LW_ST]:[...m.slice(0,i),LW_ST,...m.slice(i)]}
+function lwStaffObs(n){return String(((lw.just||{})[LW_ST+n]||{}).txt||"").trim()}
 function lwJustTexto(n){const j=(lw.just||{})[n];if(!j)return "";return j.op==="livre"?String(j.txt||"").trim():j.op}
 function lwFaltaJust(){return M.filter(m=>lw.marca[m.n]==="❌"&&!lwJustTexto(m.n)).map(m=>m.n)}
 function lwGuardar(){try{localStorage.setItem("lw_"+lw.tipo,JSON.stringify(lw.f[lw.tipo]||{}))}catch(e){}}
@@ -3763,7 +3768,9 @@ function montarListas(){
     if(b){lw.marca[b.dataset.n]=lw.marca[b.dataset.n]===b.dataset.v?"":b.dataset.v;lwListaUI();lwAtualiza();return}
     const t=ev.target.closest("[data-lwtodos]");if(t){M.forEach(m=>lw.marca[m.n]=t.dataset.lwtodos);if(!t.dataset.lwtodos)lw.just={};lwListaUI();lwAtualiza()}
   });
-  $("lwLista").addEventListener("input",ev=>{const el=ev.target,n=el.dataset.jn;if(!n)return;lw.just=lw.just||{};const j=lw.just[n]=lw.just[n]||{op:"",txt:""};
+  $("lwLista").addEventListener("input",ev=>{const el=ev.target;
+    if(el.dataset.sn){lw.just=lw.just||{};const v=el.value.trim();if(v)lw.just[LW_ST+el.dataset.sn]={op:"livre",txt:v};else delete lw.just[LW_ST+el.dataset.sn];lwAtualiza();return}   // 🛠️ observação do staff
+    const n=el.dataset.jn;if(!n)return;lw.just=lw.just||{};const j=lw.just[n]=lw.just[n]||{op:"",txt:""};
     if(el.classList.contains("lw-jtx")){const v=el.value.trim();j.op=!v?"":LW_JUST.includes(v)?v:"livre";j.txt=j.op==="livre"?v:"";
       el.closest(".lw-l").classList.toggle("falta",!lwJustTexto(n));lwAtualiza();return}
     if(el.classList.contains("lw-jsel")){j.op=el.value;const li=el.parentNode.querySelector(".lw-jlivre");li.hidden=el.value!=="livre";if(el.value==="livre")li.focus()}
@@ -3798,7 +3805,7 @@ function montarListas(){
     const f=lw.f[lw.tipo],cabO=lw.tipo==="original"?lwCabecalhoOriginal(f.orig):null;
     const iso=lwDataISO(cabO?cabO.join(" "):f.data);
     if(cabO)f.titulo=(cabO.find(l=>l.trim())||"").replace(/[*_~]/g,"").replace(/[^\p{L}\p{N}\s\-\/]/gu,"").trim();
-    M.forEach(m=>{const v=lw.marca[m.n]||"";lanc[m.n]=v.startsWith("✅")?"Sim":v==="❌"?"Não":""});
+    M.forEach(m=>{const v=lw.marca[m.n]||"";lanc[m.n]=v.startsWith(LW_ST)?"Staff":v.startsWith("✅")?"Sim":v==="❌"?"Não":""});
     Object.keys(lancJust).forEach(n=>delete lancJust[n]);M.forEach(m=>{if(lanc[m.n]==="Não"){const x=lwJustTexto(m.n);if(x)lancJust[m.n]=x}});
     if($("lEv"))$("lEv").value="novo";
     lancInfo={tipo:lw.tipo==="original"?"reuniao":lw.tipo,f:Object.assign({},lw.f[lw.tipo]||{}),mapas:!!lw.mapas};
@@ -3816,11 +3823,12 @@ const linhas=String(txt||"").split(/\r?\n/);let n=0;
   const norm=s=>s.replace(/[\s\u2060\u200b]+/g," ").trim().toLowerCase();const achou={};
   M.forEach(m=>{const alvo=norm(lwNome(m)),ap=norm("."+m.n);
     const l=linhas.find(x=>{const y=norm(x);return y.startsWith(alvo)||y.includes(ap+" ")||y.endsWith(ap)||y.includes(ap+"-")});
-    if(!l)return;const marcas=LW_TIPOS[lw.tipo].marcas||["✅","❌"];
-    const a=[...marcas].sort((x,y)=>y.length-x.length).find(mk=>l.includes(mk))||(l.includes("✅")?"✅":l.includes("❌")?"❌":"");
+    if(!l)return;const marcas=lwMarcas();
+    const a=[...marcas].sort((x,y)=>y.length-x.length).find(mk=>l.includes(mk))||(l.includes("🛠")?LW_ST:l.includes("✅")?"✅":l.includes("❌")?"❌":"");
     achou[m.n]=a;if(a)n++;
     if(a==="❌"){const r=l.slice(l.lastIndexOf("❌")+1).replace(/^[\s()\-–:]+|[\s()]+$/g,"").trim();
-      if(r){lw.just=lw.just||{};const op=LW_JUST.find(o=>o.toLowerCase()===r.toLowerCase());lw.just[m.n]=op?{op,txt:""}:{op:"livre",txt:r}}}});
+      if(r){lw.just=lw.just||{};const op=LW_JUST.find(o=>o.toLowerCase()===r.toLowerCase());lw.just[m.n]=op?{op,txt:""}:{op:"livre",txt:r}}}
+    if(a===LW_ST){const r=l.slice(l.lastIndexOf("🛠")+"🛠".length).replace(/^[\uFE0F\s()\-–:]+|[\s()]+$/g,"").trim();if(r){lw.just=lw.just||{};lw.just[LW_ST+m.n]={op:"livre",txt:r}}}});
   if(!soSeTiver||n){Object.entries(achou).forEach(([k,v])=>lw.marca[k]=v);if(soSeTiver)lwListaUI()}
   return n}
 function lwDataISO(s){if(/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return s;const m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""}
@@ -4155,14 +4163,15 @@ document.addEventListener("change",ev=>{const el=ev.target;if(!el||!el.closest)r
   if(el.id==="lData"){try{atualizaLanc()}catch(_){}}
   else if(el.type==="date"&&el.closest("#lwCampos")){setTimeout(()=>{try{lwListaUI();lwAtualiza()}catch(_){}},0)}},true);
 function lwDataEv(){try{const f=lw.f&&lw.f[lw.tipo];return f&&f.data?lwDataISO(f.data):""}catch(_){return ""}}
-function lwListaUI(){if(!document.getElementById("lwJustOp"))document.body.insertAdjacentHTML("beforeend",`<datalist id="lwJustOp">${LW_JUST.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`);const marcas=LW_TIPOS[lw.tipo].marcas||["✅","❌"];const dEv=lwDataEv(),ord=[...M].filter(m=>naLista(m,dEv)).sort((a,b)=>a.o-b.o);
+function lwListaUI(){if(!document.getElementById("lwJustOp"))document.body.insertAdjacentHTML("beforeend",`<datalist id="lwJustOp">${LW_JUST.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`);const marcas=lwMarcas();const dEv=lwDataEv(),ord=[...M].filter(m=>naLista(m,dEv)).sort((a,b)=>a.o-b.o);
   const linha=m=>{const nao=lw.marca[m.n]==="❌",j=(lw.just||{})[m.n]||{op:"",txt:""};
-      return `<div class="lw-l ${nao&&!lwJustTexto(m.n)?"falta":""} ${String(lw.marca[m.n]||"").startsWith("✅")?"ok":nao?"nao":""}"><div class="lw-lin${marcas.length>4?" lw-2l":""}"><span title="${esc(lwNome(m))}">${esc(lwNome(m))}</span>
-      <div class="seg lw-seg">${marcas.map(v=>`<button type="button" data-n="${esc(m.n)}" data-v="${v}" aria-pressed="${lw.marca[m.n]===v}" style="${lw.marca[m.n]===v?(v==="❌"?"background:var(--sangue)":"background:var(--presente)"):""}">${v}</button>`).join("")}</div></div>
-      ${nao?`<div class="lw-just"><input type="text" class="lw-jtx" data-jn="${esc(m.n)}" list="lwJustOp" maxlength="80" value="${esc(lwJustTexto(m.n))}" placeholder="Justificativa (toque para ver as opções)" aria-label="Justificativa de ${esc(m.n)}"></div>`:""}</div>`};
+      return `<div class="lw-l ${nao&&!lwJustTexto(m.n)?"falta":""} ${lwVai(lw.marca[m.n])?"ok":nao?"nao":""}"><div class="lw-lin${marcas.length>4?" lw-2l":""}"><span title="${esc(lwNome(m))}">${esc(lwNome(m))}</span>
+      <div class="seg lw-seg">${marcas.map(v=>`<button type="button" data-n="${esc(m.n)}" data-v="${v}" aria-pressed="${lw.marca[m.n]===v}" style="${lw.marca[m.n]===v?(v==="❌"?"background:var(--sangue)":v===LW_ST?"background:#B98A1E":"background:var(--presente)"):""}" title="${v===LW_ST?"Staff (presença garantida)":""}">${v}</button>`).join("")}</div></div>
+      ${nao?`<div class="lw-just"><input type="text" class="lw-jtx" data-jn="${esc(m.n)}" list="lwJustOp" maxlength="80" value="${esc(lwJustTexto(m.n))}" placeholder="Justificativa (toque para ver as opções)" aria-label="Justificativa de ${esc(m.n)}"></div>`:""}
+      ${lw.marca[m.n]===LW_ST?`<div class="lw-just"><input type="text" class="lw-jtx lw-stx" data-sn="${esc(m.n)}" maxlength="60" value="${esc(lwStaffObs(m.n))}" placeholder="Observação do staff (opcional, ex.: portaria)" aria-label="Observação do staff de ${esc(m.n)}"></div>`:""}</div>`};
   // cada irmão fica sempre no mesmo lugar (ordem da hierarquia, por grupo): marcar só muda a cor do botão.
   // O filtro (Todos / Sem resposta / Vão / Não vão) só mostra ou esconde, sem mudar a ordem. O texto do WhatsApp não muda.
-  const est=m=>{const v=String(lw.marca[m.n]||"");return !v?"sem":v.startsWith("✅")?"vao":"nao"};
+  const est=m=>{const v=String(lw.marca[m.n]||"");return !v?"sem":lwVai(v)?"vao":"nao"};
   const cont={todos:ord.length,sem:0,vao:0,nao:0};ord.forEach(m=>cont[est(m)]++);
   const F=window.__lwFiltro||"todos";
   let fb=document.getElementById("lwFiltro");if(!fb){fb=document.createElement("div");fb.id="lwFiltro";fb.className="lw-filtro";$("lwLista").before(fb);
@@ -4186,11 +4195,11 @@ function lwTexto(){const T=LW_TIPOS[lw.tipo],f={...lw.f[lw.tipo]};if(f.data)f.da
   for(let i=cab.length-1;i>=0;i--)if(cab[i]===BR)cab[i]="";
   const dEv2=lwDataEv(),ord=[...M].filter(m=>naLista(m,dEv2)).sort((a,b)=>a.o-b.o),blocos=blocosPorGrau(ord);
   const nm=T.corrido?lwNomeCurto:lwNome;
-  const nomes=blocos.map(b=>b.map(m=>{const mk=lw.marca[m.n],j=mk==="❌"?lwJustTexto(m.n):"";return nm(m)+(mk?" "+mk:"")+(j?" ("+j+")":"")}).join("\n")).join(ENTRE_GRAUS);
+  const nomes=blocos.map(b=>b.map(m=>{const mk=lw.marca[m.n],j=mk==="❌"?lwJustTexto(m.n):mk===LW_ST?lwStaffObs(m.n):"";return nm(m)+(mk?" "+mk:"")+(j?" ("+j+")":"")}).join("\n")).join(ENTRE_GRAUS);
   const txt=cab.join("\n")+"\n\n"+nomes+lwAssinatura(f)+lwAdesao(f);return T.cru?txt:zapFormatar(txt)}
 // lista completa = ninguém sem resposta e todo ❌ justificado
-function lwCompleta(){return M.every(m=>{const v=lw.marca[m.n]||"";return v.startsWith("✅")||(v==="❌"&&!!lwJustTexto(m.n))})}
-function lwPctAdesao(){const t=M.length;return t?Math.round(M.filter(m=>String(lw.marca[m.n]||"").startsWith("✅")).length*100/t):0}
+function lwCompleta(){return M.every(m=>{const v=lw.marca[m.n]||"";return lwVai(v)||(v==="❌"&&!!lwJustTexto(m.n))})}
+function lwPctAdesao(){const t=M.length;return t?Math.round(M.filter(m=>lwVai(lw.marca[m.n])).length*100/t):0}
 function lwAdesao(f){if(!f.assin||!lwCompleta())return "";
   return `\n\n*A ${DIV_NOME} ${DIV_REG} teve uma adesão de ${lwPctAdesao()}% nesse evento.*`}
 function lwSemAssinatura(){return !lw.f[lw.tipo]||!lw.f[lw.tipo].assin}
@@ -4245,7 +4254,7 @@ async function entregarFly(btn){const ant=btn.textContent;btn.textContent="Geran
     btn.textContent="Fly salvo em Downloads";setTimeout(()=>btn.textContent=ant,4000)
   }catch(e){alert("Não consegui gerar o fly neste navegador.");btn.textContent=ant}finally{btn.disabled=false}}
 function lwAtualiza(){lwMarcasGuardar();if($("lwFly")){$("lwFly").hidden=!flyDisponivel();if($("lwFlyAviso"))$("lwFlyAviso").hidden=$("lwFly").hidden;$("lwFly").onclick=()=>entregarFly($("lwFly"))}const txt=lwTexto();$("lwPrev").textContent=txt;$("lwZap").href="https://wa.me/?text="+encodeURIComponent(txt);
-  const v=M.map(m=>lw.marca[m.n]||"");$("lwCont").innerHTML=`<b>${v.filter(x=>x.startsWith("✅")).length}</b> ✅ · ${v.filter(x=>x==="❌").length} ❌ · ${v.filter(x=>!x).length} sem resposta`+
+  const v=M.map(m=>lw.marca[m.n]||"");const nST=v.filter(x=>x.startsWith(LW_ST)).length;$("lwCont").innerHTML=`<b>${v.filter(lwVai).length}</b> vão${nST?` (${nST} 🛠️ no staff)`:""} · ${v.filter(x=>x==="❌").length} ❌ · ${v.filter(x=>!x).length} sem resposta`+
     (lwCompleta()?` · <span style="color:var(--presente);font-weight:600">adesão ${lwPctAdesao()}%</span>`:"");
   const sa=lwSemAssinatura();$("lwCopiar").classList.toggle("sem-assin",sa);$("lwZap").classList.toggle("sem-assin",sa);
   const sel=document.querySelector('#lwCampos select[data-lwc="assin"]');if(sel)sel.classList.toggle("obrig",sa);
@@ -4706,7 +4715,7 @@ function lancZapTexto(){if(!lancInfo)lancInfo=lancInfoPadrao($("lNome").value);i
   if(!f.assin){const sub=[...M].find(m=>grupoDe(m)==="Comando"&&/^sub/i.test(String(m.c||"").trim()));if(sub)f.assin=sub.n}
   const sv={tipo:lw.tipo,f:lw.f[tp],tinha:tp in lw.f,marca:lw.marca,just:lw.just,mapas:lw.mapas};let txt="";
   try{lw.tipo=tp;lw.f[tp]=f;lw.marca={};lw.just={};if(typeof lancInfo.mapas==="boolean")lw.mapas=lancInfo.mapas;
-    M.forEach(m=>{const v=lanc[m.n];lw.marca[m.n]=v==="Sim"||v==="Staff"?"✅":v==="Não"?"❌":""});
+    M.forEach(m=>{const v=lanc[m.n];lw.marca[m.n]=v==="Staff"?LW_ST:v==="Sim"?"✅":v==="Não"?"❌":""});
     Object.entries(lancJust).forEach(([n,x])=>{x=String(x||"").trim();if(x&&lanc[n]==="Não")lw.just[n]=LW_JUST.includes(x)?{op:x}:{op:"livre",txt:x}});
     txt=lwTexto()}
   finally{lw.tipo=sv.tipo;if(sv.tinha)lw.f[tp]=sv.f;else delete lw.f[tp];lw.marca=sv.marca;lw.just=sv.just;lw.mapas=sv.mapas}
