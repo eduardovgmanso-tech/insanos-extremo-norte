@@ -680,6 +680,7 @@ EVENTOS_CONV = []      # eventos em que a divisão foi como convidada (não cont
 EXCLUIDOS = []         # eventos excluídos (aba Excluidos), para restaurar pela Gestão
 APH = []               # APH da regional (aba APH): [{pos, nome, tel, st, quando}]; os irmãos só recebem os autorizados
 ENQ = {}               # enquete do comando (abas Enquetes e Votos): a última; a contagem só vai para o painel do comando
+STOBS = {}             # 🛠️ observações do staff (aba Justificativas, Aba = "Staff"): (data ISO, evento) -> {irmão: obs}
 JUST = {}              # motivos das faltas (aba Justificativas): (data ISO, evento em minúsculas) -> {irmão: motivo}
 ZAP_CTX = {}           # o que a mensagem do evento para o WhatsApp precisa (integrantes, entrada de cada um na divisão)
 HOJE_EVS = []          # eventos de hoje (nome, horário): o bom-dia das 9h cita
@@ -4360,12 +4361,15 @@ def main():
         if aba:
             abas_extras[chave] = list(wb[aba].iter_rows(min_row=1, max_row=300, max_col=60, values_only=True))
     # motivos das faltas (aba "Justificativas", gravada pelo Lançar): só para o comando e para o próprio irmão
-    global JUST
-    JUST = {}
+    global JUST, STOBS
+    JUST = {}; STOBS = {}
     try:
         if "Justificativas" in wb.sheetnames:
             for r in wb["Justificativas"].iter_rows(min_row=2, max_col=5, values_only=True):
                 dj, ej, aj, nj, mj = (list(r) + [None] * 5)[:5]
+                if dj and ej and nj and mj and str(aj or "").strip().lower() == "staff":
+                    STOBS.setdefault((iso_qualquer(dj), str(ej).strip().lower()), {})[str(nj).strip()] = str(mj).strip()
+                    continue
                 if not (dj and ej and nj and mj) or str(aj or "Presenca").strip().lower() != "presenca":
                     continue
                 dj = iso_qualquer(dj)
@@ -4804,6 +4808,7 @@ def main():
     def _ev_adm(e):
         k_ = (e["d"], e["e"].strip().lower()); x = dict(e)
         if k_ in JUST: x["j"] = JUST[k_]
+        if k_ in STOBS: x["so"] = STOBS[k_]
         if k_ in INFO_EV: x["info"] = INFO_EV[k_]
         return x
     eventos_adm = [_ev_adm(e) for e in eventos]

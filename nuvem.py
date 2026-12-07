@@ -169,6 +169,8 @@ def gravar_justificativas(api, pid, d, quem=""):
     agora = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     novos = [[data, ev, "Presenca", n, str(m).strip()[:80], str(quem or "").split("@")[0], agora]
              for n, m in (d.get("justificativas") or {}).items() if str(m or "").strip()]
+    novos += [[data, ev, "Staff", n, str(m).strip()[:60], str(quem or "").split("@")[0], agora]   # 🛠️ observação de quem fez staff
+              for n, m in (d.get("staff_obs") or {}).items() if str(m or "").strip()]
     api.spreadsheets().values().clear(spreadsheetId=pid, range=f"'{aba}'!A1:G5000").execute()
     api.spreadsheets().values().update(spreadsheetId=pid, range=f"'{aba}'!A1", valueInputOption="RAW",
                                        body={"values": [cab] + outros + novos}).execute()
