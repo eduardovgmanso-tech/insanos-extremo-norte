@@ -4576,11 +4576,12 @@ def main():
             d = data_iso(r[1], ano_a)
             if not d:
                 continue
-            pp = [None] * len(membros)
+            pp = [None] * len(membros); ss = [0] * len(membros)
             for c, k in cols_aba:
                 v = texto(r[c] if c < len(r) else "").upper()
                 pp[k] = 1 if v in ("SIM", "STAFF") else 0 if v in ("NÃO", "NAO") else "-" if v in ("-", "–", "—") else None
-            evs.append({"d": d, "e": texto(r[2]), "p": pp})
+                ss[k] = 1 if v == "STAFF" else 0
+            evs.append({"d": d, "e": texto(r[2]), "p": pp, **({"st": ss} if any(ss) else {})})   # 🛠️ quem fez staff (eventos de convidado também)
         return evs
     eventos_ins = eventos_da_aba(abas_extras.get("ins", []))
     for i_, m_ in enumerate(membros):   # 🗓️ nos insights também

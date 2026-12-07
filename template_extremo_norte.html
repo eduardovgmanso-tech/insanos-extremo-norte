@@ -4731,7 +4731,7 @@ function lancEventos(){const s=$("lEv");if(!s)return;const evs=EV_TODOS.map((e,k
   s.innerHTML=`<option value="novo">➕ Novo ou alterar evento</option>`+evs.map(e=>`<option value="${e.k}">${fmtD(e.d)} · ${evConv(e.d,e.e)?"🤝 ":""}${esc(e.e)}</option>`).join("");s.value="novo";
   s.onchange=()=>{lancFiltro=null;const k=s.value,e=k==="novo"?null:EV_TODOS[+k];if($("lCat"))$("lCat").value=e&&evConv(e.d,e.e)?"convidado":"oficial";
     const hoje=new Date();$("lData").value=e?e.d:`${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,"0")}-${String(hoje.getDate()).padStart(2,"0")}`;$("lNome").value=e?e.e:"";
-    Object.keys(lanc).forEach(n=>{const i=M_FULL.findIndex(x=>x.n===n),v=e?e.p[i]:null;lanc[n]=v===1?"Sim":v==="S"?"Staff":v===0?"Não":v==="-"?"-":""});
+    Object.keys(lanc).forEach(n=>{const i=M_FULL.findIndex(x=>x.n===n),v=e?e.p[i]:null;lanc[n]=v===1?(e.st&&e.st[i]?"Staff":"Sim"):v==="S"?"Staff":v===0?"Não":v==="-"?"-":""});   // 🛠️ quem fez staff volta como staff
     Object.keys(lancJust).forEach(n=>delete lancJust[n]);if(e&&e.j)Object.assign(lancJust,e.j);   // os motivos já registrados desse evento
     Object.keys(lancStObs).forEach(n=>delete lancStObs[n]);if(e&&e.so)Object.assign(lancStObs,e.so);   // 🛠️ e as observações do staff
     lancInfo=e&&e.info?{tipo:e.info.tipo||"reuniao",f:Object.assign({},e.info.f||{}),mapas:e.info.mapas!==false}:lancInfoPadrao(e?e.e:"");lancCamposUI();
