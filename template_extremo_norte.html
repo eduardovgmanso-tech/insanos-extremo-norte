@@ -3640,14 +3640,15 @@ function montarPagamentos(){montarAfastados();montarAntecipados();
 // sede fixa da Reunião (null = sem sede fixa; os campos ficam livres)
 const LW_SEDE={local:"Sede Extremo Norte sp3 ( Quintos bar burg )",endereco:"Rua Silvio Brant correia, n° 313 - Vila Ema - SP."};
 const DIV_NOME="Extremo Norte",DIV_REG="SP3",SEP="-----------------------------------";
-// ---- formato das listas do WhatsApp: linha dupla do tamanho da maior linha e número "01 ▸" (sem virar lista automática) ----
+// ---- formato das listas do WhatsApp: separador de caveiras (cabe numa linha do celular) e número "01 ▸" (sem virar lista automática) ----
+const ZAP_SEP="—☠️——☠️——☠️——☠️—";
 function zapLarg(l){let w=0;for(const ch of l.replace(/[*_~`]/g,"")){const c=ch.codePointAt(0);w+=c>=0x1F000||(c>=0x2600&&c<=0x27BF)?2:c===0xFE0F||c===0x200D?0:1}return w}
-function zapFormatar(txt){const L=String(txt||"").split("\n"),sep=l=>/^\s*[-–—_=═]{8,}\s*$/.test(l);
+function zapFormatar(txt){const L=String(txt||"").split("\n"),sep=l=>/^\s*(?:[-–—_=═]|☠\uFE0F?){8,}\s*$/u.test(l);
   const zw=String.fromCharCode(8203);   // espaço invisível depois do ponto: o WhatsApp não confunde "VIII.Edu" com o site viii.edu
   const out=L.map(l=>l.replace(/^(\s*)(\d{1,2})\.\s+/,(s,e,n)=>`${e}${n.padStart(2,"0")} ▸ `)).map(l=>/^\s*\d{2} ▸ /.test(l)?l.replace(/([IVXLC]+)(\s*)\.(?=[A-Za-zÀ-ú])/,"$1$2."+zw):l);
-  const larg=Math.max(0,...out.filter(l=>!sep(l)&&!/https?:\/\//.test(l)).map(zapLarg));
-  const n=Math.max(14,Math.min(26,Math.round(larg*2/3)));
-  return out.map(l=>sep(l)?"═".repeat(n):l).join("\n")}
+  const r=[];out.forEach((l,i)=>{if(!sep(l)){r.push(l);return}   // ☠️ separador sempre com uma linha em branco em cima e embaixo
+    if(r.length&&r[r.length-1].trim()!=="")r.push("");r.push(ZAP_SEP);if(i<out.length-1&&String(out[i+1]).trim()!=="")r.push("")});
+  return r.join("\n")}
 const BR="\u0001BR";
 // listas do WhatsApp: irmãos em blocos pela coluna Cargo/função (Comando, Full, Meio, PP, Camiseta),
 // com UMA linha em branco entre os blocos (os nomes dos blocos não aparecem na lista)
@@ -3657,23 +3658,32 @@ const LEG=["*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",
 const LW_TIPOS={
  reuniao:{nome:"Reunião",campos:[["titulo","Título","REUNIÃO MENSAL"],["data","Data",""],["hora","Horário",""],...(LW_SEDE?[["sede","Local da reunião","sede",1,"sede"]]:[]),["local","Local","",1,"livre"],["endereco","Endereço","",1,"livre"]],
   corrido:true,
-  cab:f=>[`*💀 ${f.titulo} 💀*`,`*🚨🚨🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨🚨🚨*`,SEP,f.data&&`*🗓️Data: ${f.data}*`,f.hora&&`*Horário - ${f.hora}  horas*`,SEP,BR,
-   ...(L=>[L.local&&`*📍-Local: ${L.local}*`,L.endereco&&`*📍-Endereço : ${L.endereco}*`,lwMapa(L.endereco||L.local)])(lwSede(f)),BR,SEP,
+  cab:f=>[`*💀 ${f.titulo} 💀*`,`*🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨*`,lwQuando(f.data),SEP,
+   f.hora&&"*🕒 HORÁRIO*",f.hora&&lwHh(f.hora),BR,
+   ...(L=>[(L.local||L.endereco)&&"*📍 LOCAL*",L.local,L.endereco,lwMapa(L.endereco||L.local)])(lwSede(f)),SEP,
    "*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  evento:{nome:"Evento / Bonde",campos:[["titulo","Título","BONDE",1],["sub","Subtítulo (opcional)","",1],["data","Data",""],["destino","Destino",""],["local","Local / endereço","",1],["mapa","Link do mapa (opcional: se vazio, é gerado pelo local)","",1],
    ["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["conc_cheg","Concentração (horário)",""],["conc_saida","Saída (horário)",""],["obs","Observações","",1,"area"]],
-  cab:f=>[`*🇧🇷💀${f.titulo}💀🇧🇷*`,`*🚨🚨🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨🚨🚨*`,f.sub&&`🔥 ${f.sub}🔥`,BR,SEP,f.data&&`*🗓️ Data: ${f.data}*`,SEP,BR,
-   f.destino&&`*DESTINO: ${f.destino}*`,f.local&&`*📍- Local: ${f.local}*`,lwMapa(f.local,f.mapa),SEP,BR,
-   (f.pe||f.pe_end)&&"*📍 Concentração do Bonde*",f.pe&&`*P.E:  ${f.pe}*`,f.pe_end&&`*${f.pe_end}*`,lwMapa(f.pe_end||f.pe,f.pe_mapa),(f.conc_cheg||f.conc_saida)&&`*CONCENTRAÇÃO: ${lwHh(f.conc_cheg)}${f.conc_saida?" SAIDA "+lwHh(f.conc_saida):""} (sem atrasos)*`,SEP,BR,
-   f.obs&&`*Obs: ${f.obs}*`,BR,SEP,"*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
+  cab:f=>[`*🇧🇷💀 ${f.titulo} 💀🇧🇷*`,`*🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨*`,f.sub&&`🔥 ${f.sub} 🔥`,lwQuando(f.data),SEP,
+   (f.destino||f.local)&&"*🎯 DESTINO*",f.destino,f.local,lwMapa(f.local,f.mapa),BR,
+   (f.pe||f.pe_end)&&"*📍 CONCENTRAÇÃO*",f.pe,f.pe_end,lwMapa(f.pe_end||f.pe,f.pe_mapa),BR,
+   (f.conc_cheg||f.conc_saida)&&"*🕒 HORÁRIO*",(f.conc_cheg||f.conc_saida)&&[f.conc_cheg&&"Concentração "+lwHh(f.conc_cheg),f.conc_saida&&"Saída "+lwHh(f.conc_saida)].filter(Boolean).join(" · "),(f.conc_cheg||f.conc_saida)&&"_(sem atrasos)_",BR,
+   f.obs&&"*📝 OBSERVAÇÃO*",f.obs,SEP,"*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  social:{nome:"Ação Social",campos:[["titulo","Título","Ação Social"],["nome","Nome da ação / instituição",""],["local","Local","",1],["mapa","Link do mapa (opcional: se vazio, é gerado pelo local)","",1],["data","Data",""],["hora","Hora",""],["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["pe_hora","Horário no P.E.",""],["pe_saida","Saída do P.E.",""]],
-  cab:f=>["*🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨*",`*${f.titulo}*`,f.base&&`*${f.base}*`,SEP,f.nome&&`*${f.nome}*`,f.local&&`*Local: ${f.local}*`,lwMapa(f.local,f.mapa),SEP,f.data&&`*Data: ${f.data}*`,f.hora&&`*Hora: ${f.hora}*`,SEP,
-   f.pe&&`*PE:${f.pe}*`,f.pe_end&&`*📍-Endereço do PE: ${f.pe_end}*`,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",(f.pe_hora||f.pe_saida)&&`*Horario:${f.pe_hora||""}${f.pe_saida?" saída "+f.pe_saida:""}*`,SEP,"*Legenda:*","*✅-Ira*","*🛠️-Staff*","*❌-Nao irei(justificativa)*","*Dúvidas nos chame no privado*"]},
+  cab:f=>[`*🤝 ${f.titulo} 🤝*`,`*🚨 ${(f.base||`Divisão ${DIV_NOME} - ${DIV_REG}`).toUpperCase()} 🚨*`,lwQuando(f.data),SEP,
+   (f.nome||f.local)&&"*📍 LOCAL*",f.nome&&`*${f.nome}*`,f.local,lwMapa(f.local,f.mapa),BR,
+   f.hora&&"*🕒 HORÁRIO*",f.hora&&lwHh(f.hora),BR,
+   (f.pe||f.pe_end)&&"*🏍️ CONCENTRAÇÃO (P.E.)*",f.pe,f.pe_end,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",(f.pe_hora||f.pe_saida)&&[f.pe_hora&&"Chegada "+lwHh(f.pe_hora),f.pe_saida&&"Saída "+lwHh(f.pe_saida)].filter(Boolean).join(" · "),SEP,
+   "*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  pub:{nome:"PUB",campos:[["titulo","Título","PUB "+"Extremo Norte".toUpperCase()],["data","Data",""],["hora","Horário",""],["local","Local",""],["endereco","Endereço","",1],["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E. (opcional: se vazio, é gerado pelo endereço do P.E.)","",1],["pe_chegada","Chegada no P.E. (horário)",""],["pe_saida","Saída do P.E. (horário)",""],["v_int","Valor integrante (R$)",""],["v_conv","Valor cunhada/convidado (R$)",""],
    ["convite","Convite","",1,"area"],["pix_nome","Pix: nome",""],["pix_chave","Pix: chave",""]],
   marcas:["✅","✅ 💵","✅ 🐆","✅ 🐆💵","❌"],
-  cab:f=>[`*💀 ${f.titulo} 💀*`,f.base&&`*${f.base}*`,SEP,f.data&&`*🗓️Data: ${f.data}*`,f.hora&&`*Horário: ${f.hora}*`,SEP,f.local&&`*📍-Local: ${f.local}*`,f.endereco&&`*📍-Endereço : ${f.endereco}.*`,lwMapa(f.endereco||f.local),SEP,(f.pe||f.pe_end)&&"*📍 Concentração (P.E.)*",f.pe&&`*P.E: ${f.pe}*`,f.pe_end&&`*📍-Endereço do P.E.: ${f.pe_end}*`,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",f.pe_chegada&&`*⏰ Chegada no P.E.: ${f.pe_chegada}*`,f.pe_saida&&`*🏍️ Saída do P.E.: ${f.pe_saida}*`,SEP,
-   f.v_int&&`*Integrante: R$${f.v_int}*`,f.v_conv&&`*Cunhada/Convidado: R$${f.v_conv}*`,f.convite&&`*${f.convite}*`,f.pix_nome&&`Pix : ${f.pix_nome}`,f.pix_chave&&`Chave: ${f.pix_chave}`,SEP,...LEG]},
+  cab:f=>[`*💀 ${f.titulo} 💀*`,f.base&&`*🚨 ${f.base.toUpperCase()} 🚨*`,lwQuando(f.data),SEP,
+   f.hora&&"*🕒 HORÁRIO*",f.hora&&lwHh(f.hora),BR,
+   (f.local||f.endereco)&&"*📍 LOCAL*",f.local,f.endereco,lwMapa(f.endereco||f.local),BR,
+   (f.pe||f.pe_end)&&"*🏍️ CONCENTRAÇÃO (P.E.)*",f.pe,f.pe_end,(f.pe||f.pe_end||f.pe_mapa)?lwMapa(f.pe_end||f.pe,f.pe_mapa):"",(f.pe_chegada||f.pe_saida)&&[f.pe_chegada&&"Chegada "+lwHh(f.pe_chegada),f.pe_saida&&"Saída "+lwHh(f.pe_saida)].filter(Boolean).join(" · "),BR,
+   (f.v_int||f.v_conv||f.pix_chave)&&"*💵 VALORES*",f.v_int&&`Integrante: R$ ${f.v_int}`,f.v_conv&&`Cunhada/Convidado: R$ ${f.v_conv}`,f.pix_nome&&`Pix: ${f.pix_nome}`,f.pix_chave&&`Chave: ${f.pix_chave}`,BR,
+   f.convite&&"*📝 CONVITE*",f.convite,SEP,"*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
  original:{nome:"Copiar Original",campos:[["orig","Cole aqui a lista original do WhatsApp (o painel aproveita só o cabeçalho)","",1,"area"]],cru:true,
   cab:f=>lwCabecalhoOriginal(f.orig)}
 };
@@ -3694,6 +3704,9 @@ const LW_CAMPOS_HORA=["hora","pe_hora","pe_saida","pe_chegada","conc_cheg","conc
 Object.values(LW_TIPOS).forEach(T=>T.campos.forEach(c=>{if(c[0]==="data")c[4]="data";else if(LW_CAMPOS_HORA.includes(c[0]))c[4]="hora"}));
 const LW_HORAS=[...Array(48)].map((_,i)=>String(Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00"));
 const lwHh=h=>String(h||"").replace(":","h");
+// 🗓️ "Sábado, 13/12/2026" (a data chega como dd/mm/aaaa)
+function lwQuando(d){const m=String(d||"").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return d?`*🗓️ ${d}*`:"";
+  const dt=new Date(+m[3],+m[2]-1,+m[1]),ds=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"][dt.getDay()];return `*🗓️ ${ds}, ${d}*`}
 // data guardada como aaaa-mm-dd (calendário) e mostrada como dd/mm/aaaa
 const lwISO=v=>{v=String(v||"");const m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:v};
 const lwBR=v=>{v=String(v||"");const m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:v};

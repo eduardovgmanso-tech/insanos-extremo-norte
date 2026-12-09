@@ -840,16 +840,29 @@ def bom_dia(eventos_hoje=None):
     corpo += f"“{frase}” 💀"
     return f"{ico} Bom dia, irmão!", corpo
 
+ZAP_SEP = "—☠️——☠️——☠️——☠️—"   # separador das listas do WhatsApp (cabe numa linha do celular)
+
+def _zap_sep(linhas, sep):
+    """Troca as linhas de traços pelo separador de caveiras, sempre com uma linha em branco em cima e embaixo."""
+    r = []
+    for i, l in enumerate(linhas):
+        if not sep(l):
+            r.append(l); continue
+        if r and r[-1].strip():
+            r.append("")
+        r.append(ZAP_SEP)
+        if i < len(linhas) - 1 and str(linhas[i + 1]).strip():
+            r.append("")
+    return "\n".join(r)
+
 def _zap_formatar(txt):
-    """Igual ao app: numeração "01 ▸" nas linhas da lista e as linhas de traços viram uma faixa ═ do tamanho do texto."""
+    """Igual ao app: numeração "01 ▸" nas linhas da lista e as linhas de traços viram o separador de caveiras."""
     import re as _r
     out = [_r.sub(r"^(\s*)(\d{1,2})\.\s*", lambda m: f"{m.group(1)}{m.group(2).zfill(2)} ▸ ", l) if _r.match(r"^\s*\d{1,2}\.\s", l) else l
            for l in str(txt).split("\n")]
     out = [_r.sub(r"([IVXLC]+)(\s*)\.(?=[A-Za-zÀ-ú])", "\\1\\2.\u200b", l, count=1) if _r.match(r"^\s*\d{2} ▸ ", l) else l for l in out]   # o WhatsApp não confunde "VIII.Edu" com um site
-    sep = lambda l: bool(_r.match(r"^\s*[-–—_=═]{8,}\s*$", l))
-    larg = max([len(l) for l in out if not sep(l) and "http" not in l] or [0])
-    n = max(14, min(26, int(larg * 2 / 3 + 0.5)))
-    return "\n".join("═" * n if sep(l) else l for l in out)
+    sep = lambda l: bool(_r.match(r"^\s*(?:[-–—_=═]|☠\uFE0F?){8,}\s*$", l))
+    return _zap_sep(out, sep)   # ☠️ separador de caveiras, igual ao app
 
 def zap_evento(d, quem_email=""):
     """A mesma mensagem da "Lista do evento para o WhatsApp" (Presença › Data específica), para um evento lançado:
@@ -946,10 +959,8 @@ def zap_pagamentos(pag, membros):
     out = "\n".join(linhas[:i0] + ["\n\n".join(blocos)] + fim).split("\n")
     out = [_r.sub(r"^(\s*)(\d{1,2})\.\s+", lambda m: f"{m.group(1)}{m.group(2).zfill(2)} ▸ ", l) for l in out]
     out = [_r.sub(r"([IVXLC]+)(\s*)\.(?=[A-Za-zÀ-ú])", "\\1\\2.\u200b", l, count=1) if _r.match(r"^\s*\d{2} ▸ ", l) else l for l in out]   # o WhatsApp não confunde "VIII.Edu" com um site
-    sep = lambda l: bool(_r.match(r"^\s*[-–—_=═]{8,}\s*$", l))
-    larg = max([len(l) for l in out if not sep(l) and "http" not in l] or [0])
-    n = max(14, min(26, int(larg * 2 / 3 + 0.5)))
-    return "\n".join("═" * n if sep(l) else l for l in out)
+    sep = lambda l: bool(_r.match(r"^\s*(?:[-–—_=═]|☠\uFE0F?){8,}\s*$", l))
+    return _zap_sep(out, sep)   # ☠️ separador de caveiras, igual ao app
 # Quando uma atualização exige reinstalar o app (mudança no manifesto, como o Compartilhar), suba o "v" e escreva o motivo.
 # "quem": "adm" (só o comando) ou "todos" (comando e irmãos). O aviso aparece só no Android, no app instalado, até a pessoa marcar "Já reinstalei".
 AVISO_REINSTALAR = {"v": 1, "quem": "adm", "motivo": "receber os flys pelo Compartilhar do WhatsApp"}
