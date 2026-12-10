@@ -3688,8 +3688,43 @@ const LW_TIPOS={
   cab:f=>lwCabecalhoOriginal(f.orig)}
 };
 // linha de integrante: "01. VI .Nome", "13.  X.Nome" ou qualquer linha que termine/continue com ".Apelido"
-function lwEhNome(l){const y=l.replace(/[\s\u2060\u200b]+/g," ").trim().toLowerCase();if(/^\d{1,2}\s*\.\s*[ivxl]*\s*\./i.test(y))return true;
+function lwEhNome(l){const y=l.replace(/[\u2060\u200b]/g,"").replace(/\s+/g," ").trim().toLowerCase();if(/^\d{1,2}\s*[.▸]\s*[ivxl]*\s*\./i.test(y)||/^\d{1,2}\s*▸/.test(y))return true;
   return M.some(m=>{const ap="."+m.n.toLowerCase();return y.includes(ap+" ")||y.endsWith(ap)||y.includes(ap+"-")})}
+// 📋 lista original colada → campos do Evento (título, data, local, P.E., horários, obs), para o Lançar não inventar nada
+function lwOriginalCampos(txt){const L=lwCabecalhoOriginal(txt).map(l=>String(l).replace(/[\u200b\u2060]/g,"").trim()),f={};
+  const semEmoji=l=>l.replace(/[*_~]/g,"").replace(/[\p{Extended_Pictographic}\uFE0F\u200d\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‼]/gu,"").replace(/\s+/g," ").replace(/^[\s\-–—:•·]+/,"").trim();
+  const ehSep=l=>/^[\s═\-–—_=☠\uFE0F]+$/.test(l)&&l.trim().length>3,url=l=>(String(l).match(/https?:\/\/\S+/)||[""])[0];
+  const hh=x=>{const m=String(x||"").match(/(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i);return m?m[1].padStart(2,"0")+":"+(m[2]||"00"):""};
+  const MES={janeiro:1,fevereiro:2,"março":3,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+  const U=L.map(semEmoji);
+  // data: 13/12/2026, 13/12 ou "11 de Dezembro"
+  {const tudo=U.join(" ");let d,mm,a;const m1=tudo.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/),m2=tudo.match(/(\d{1,2})\s+de\s+([a-zç]+)(?:\s+de\s+(\d{4}))?/i);
+    if(m1){d=m1[1];mm=m1[2];a=m1[3]}else if(m2&&MES[m2[2].toLowerCase()]){d=m2[1];mm=String(MES[m2[2].toLowerCase()]);a=m2[3]}
+    if(d){const hoje=new Date();a=a?(a.length===2?"20"+a:a):String(hoje.getFullYear()+((+mm<hoje.getMonth()+1-1)?1:0));f.data=`${a}-${mm.padStart(2,"0")}-${String(d).padStart(2,"0")}`}}
+  const iT=U.findIndex(u=>u&&!ehSep(u));if(iT>=0)f.titulo=U[iT];
+  let ult="",fim=false;const temFogo=L.some(l=>/🔥/.test(l));
+  U.forEach((u,i)=>{const l=L[i];if(fim||!u||ehSep(l))return;if(i===iT)return;
+    let m;
+    if(/^(Legenda|D[uú]vidas|Somente)/i.test(u)){fim=true;return}
+    if(/🔥/.test(l)&&!f.sub){f.sub=u;return}
+    if((m=u.match(/^DESTINO\s*:?\s*(.*)$/i))){if(m[1])f.destino=m[1].trim();ult=m[1]?"destino":"destino_nome";return}
+    if((m=u.match(/^(?:Local|Endere[cç]o)\s*:?\s*(.*)$/i))){if(m[1])f.local=f.local?f.local+" - "+m[1].trim():m[1].trim();ult=m[1]?"local":"local_nome";return}
+    if(url(l)&&/^(Mapa\s*:?\s*)?https?:/i.test(u)){const k=/^pe/.test(ult)?"pe_mapa":"mapa";if(!f[k])f[k]=url(l);return}
+    if((m=u.match(/^P\.?\s*E\.?\s*:?\s*(.*)$/i))&&/P\.?\s*E/i.test(u.slice(0,4))){if(m[1])f.pe=m[1].trim();ult=m[1]?"pe":"pe_nome";return}
+    if(/^Concentra[cç][aã]o/i.test(u)&&!/\d/.test(u)){ult=/bonde/i.test(u)?"pe_nome":"hora";return}
+    if(/SA[IÍ]DA/i.test(u)&&/\d/.test(u)){const a=u.match(/^(?:CONCENTRA[CÇ][AÃ]O\s*:?\s*)?([0-9h:\s]+)SA/i);if(a&&hh(a[1]))f.conc_cheg=hh(a[1]);f.conc_saida=hh(u.slice(u.search(/SA[IÍ]DA/i)));return}
+    if((m=u.match(/CONCENTRA[CÇ][AÃ]O\s*:?\s*([0-9].*)/i))){f.conc_cheg=hh(m[1]);return}
+    if(ult==="hora"&&/^\d{1,2}\s*[h:]/.test(u)){if(!f.conc_cheg)f.conc_cheg=hh(u);return}
+    if((m=u.match(/^(?:Hor[aá]rio|Hora)\s*[:\-]?\s*(.+)$/i))){f.hora=hh(m[1])||m[1].trim();return}
+    if((m=u.match(/^Obs\s*:?\s*(.+)$/i))){f.obs=m[1].replace(/^\s*Obs\s*:?\s*/i,"").trim();ult="obs";return}
+    if(ult==="pe_nome"){f.pe=u;ult="pe";return}
+    if(ult==="pe"&&!f.pe_end){f.pe_end=u;return}
+    if(ult==="destino_nome"){f.destino=u;ult="destino";return}
+    if(ult==="local_nome"){f.local=u;ult="local";return}
+    if((ult==="destino"||ult==="local")&&!f.local&&/\d/.test(u)){f.local=u;return}
+    if(ult==="obs"){f.obs+=" "+u;return}
+    if(i<=iT+2&&!f.sub&&!temFogo&&!/DIVIS[AÃ]O|REGIONAL/i.test(u)&&!/\d{1,2}\s*(\/|de\s)/i.test(u)){f.sub=u;return}});   // 2ª linha (ex.: "CMDs VIII-LVII") vira o subtítulo
+  return f}
 function lwCabecalhoOriginal(txt){const ls=String(txt||"").replace(/\r/g,"").split("\n");const out=[];
   for(const l of ls){if(lwEhNome(l))break;out.push(l)}
   while(out.length&&!out[out.length-1].trim())out.pop();
@@ -3819,13 +3854,14 @@ function montarListas(){
   $("lwLer").onclick=()=>{const n=lwMarcasDoTexto($("lwColar").value,false);$("lwLido").textContent=`${n} marcação(ões) lida(s).`;lwListaUI();lwAtualiza()};
   $("lwLancar").onclick=()=>{
     const f=lw.f[lw.tipo],cabO=lw.tipo==="original"?lwCabecalhoOriginal(f.orig):null;
-    const iso=lwDataISO(cabO?cabO.join(" "):f.data);
-    if(cabO)f.titulo=(cabO.find(l=>l.trim())||"").replace(/[*_~]/g,"").replace(/[^\p{L}\p{N}\s\-\/]/gu,"").trim();
+    const iso=cabO?(lwOriginalCampos(f.orig).data||""):lwDataISO(f.data);
+    if(cabO){const oc=lwOriginalCampos(f.orig);f.titulo=oc.titulo||"";f.nome=""}
     M.forEach(m=>{const v=lw.marca[m.n]||"";lanc[m.n]=v.startsWith(LW_ST)?"Staff":v.startsWith("✅")?"Sim":v==="❌"?"Não":""});
     Object.keys(lancJust).forEach(n=>delete lancJust[n]);M.forEach(m=>{if(lanc[m.n]==="Não"){const x=lwJustTexto(m.n);if(x)lancJust[m.n]=x}});
     Object.keys(lancStObs).forEach(n=>delete lancStObs[n]);M.forEach(m=>{if(lanc[m.n]==="Staff"){const x=lwStaffObs(m.n);if(x)lancStObs[m.n]=x}});   // 🛠️ observação do staff
     if($("lEv"))$("lEv").value="novo";
-    lancInfo={tipo:lw.tipo==="original"?"reuniao":lw.tipo,f:Object.assign({},lw.f[lw.tipo]||{}),mapas:!!lw.mapas};
+    lancInfo=cabO?{tipo:"evento",f:Object.assign(lwOriginalCampos(f.orig),{assin:f.assin}),mapas:true}   // 📋 original: lê o cabeçalho colado (antes virava "reunião" com o endereço da sede)
+      :{tipo:lw.tipo,f:Object.assign({},lw.f[lw.tipo]||{}),mapas:!!lw.mapas};
     {const fl=lwFlyLer();window.__lancFly=fl?{fl,data:iso||"",tit:String((lw.f[lw.tipo]||{}).titulo||"").trim()}:null;   // o fly acompanha o evento (na memória do app)
       try{if(fl){localStorage.setItem("lanc_fly",fl);localStorage.setItem("lanc_fly_data",iso||"");localStorage.setItem("lanc_fly_tit",String((lw.f[lw.tipo]||{}).titulo||"").trim())}else{["lanc_fly","lanc_fly_data","lanc_fly_tit"].forEach(k=>localStorage.removeItem(k))}}catch(e){relatarErro("Levar para Lançar: guardar o fly",e)}}   // a lista inteira vai para o Lançar
     // a Lista continua como está (para limpar, use o botão Limpar da própria lista)
@@ -3839,11 +3875,12 @@ const linhas=String(txt||"").split(/\r?\n/);let n=0;
   M.forEach(m=>{const alvo=norm(lwNome(m)),ap=norm("."+m.n);
     const l=linhas.find(x=>{const y=norm(x);return y.startsWith(alvo)||y.includes(ap+" ")||y.endsWith(ap)||y.includes(ap+"-")});
     if(!l)return;const marcas=lwMarcas();
-    const a=[...marcas].sort((x,y)=>y.length-x.length).find(mk=>l.includes(mk))||(l.includes("🛠")?LW_ST:l.includes("✅")?"✅":l.includes("❌")?"❌":"");
+    let a=[...marcas].sort((x,y)=>y.length-x.length).find(mk=>l.includes(mk))||(l.includes("🛠")?LW_ST:l.includes("✅")?"✅":l.includes("❌")?"❌":"");
+    if(a&&a.startsWith("✅")&&/staff/i.test(l))a=LW_ST;   // "✅ Staff" escrito à mão vira 🛠️
     achou[m.n]=a;if(a)n++;
     if(a==="❌"){const r=l.slice(l.lastIndexOf("❌")+1).replace(/^[\s()\-–:]+|[\s()]+$/g,"").trim();
       if(r){lw.just=lw.just||{};const op=LW_JUST.find(o=>o.toLowerCase()===r.toLowerCase());lw.just[m.n]=op?{op,txt:""}:{op:"livre",txt:r}}}
-    if(a===LW_ST){const r=l.slice(l.lastIndexOf("🛠")+"🛠".length).replace(/^[\uFE0F\s()\-–:]+|[\s()]+$/g,"").trim();if(r){lw.just=lw.just||{};lw.just[LW_ST+m.n]={op:"livre",txt:r}}}});
+    if(a===LW_ST){const r=l.slice(l.includes("🛠")?l.lastIndexOf("🛠")+"🛠".length:l.search(/staff/i)+5).replace(/^[\uFE0F\s()\-–:]+|[\s()]+$/g,"").trim();if(r){lw.just=lw.just||{};lw.just[LW_ST+m.n]={op:"livre",txt:r}}}});
   if(!soSeTiver||n){Object.entries(achou).forEach(([k,v])=>lw.marca[k]=v);if(soSeTiver)lwListaUI()}
   return n}
 function lwDataISO(s){if(/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return s;const m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""}
