@@ -2576,7 +2576,8 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
                  "mens": ({"st": PAG_MEU.get("st", {}).get(m["n"], ""), "lk": PAG_MEU.get("lk", {}).get(m["n"], ""), "venc": PAG_MEU.get("venc", ""),
                            "adm": next((x["n"] for x in membros if str(x.get("c", "")).strip().lower().startswith("adm")), "")} if PAG_MEU else None),
                  "cmd": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],
-                 "irm": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() not in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],   # ✉️ os outros irmãos (para mandar mensagem a qualquer um) "g": grupos[i], "div": DIV["nome"], "reg": DIV["regional"], "ano": ano, "ger": gerado,
+                 "irm": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() not in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],   # ✉️ os outros irmãos (para mandar mensagem a qualquer um)
+                 "g": grupos[i], "div": DIV["nome"], "reg": DIV["regional"], "ano": ano, "ger": gerado,
                  "min": RANK_MIN_MEU, "pres": est[i][0], "ins": est[i][1],
                  "mf": [media(mesmo, 0), media(mesmo, 1)], "md": [media(todos, 0), media(todos, 1)],
                  "pf": posicao(i, mesmo), "pd": posicao(i, todos),
