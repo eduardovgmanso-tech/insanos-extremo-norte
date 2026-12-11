@@ -1458,7 +1458,8 @@ def _msg_token(id_msg, email):
 
 def processar_mensagens(api, pid, g):
     """Mensagens pelo app (aba Mensagens, preenchida pelo projeto do código por e-mail):
-    comando -> qualquer irmão; irmão -> só o comando (até 5 por dia). Respostas rápidas voltam para quem mandou."""
+    comando -> qualquer irmão (ou todos/grupo); irmão -> qualquer irmão ou o comando, um de cada vez (até 5 por dia).
+    Respostas rápidas voltam para quem mandou."""
     if "Mensagens" not in _ids(api, pid):
         return 0
     v = _ler(api, pid, "'Mensagens'!A1:L3000")
@@ -1542,8 +1543,8 @@ def processar_mensagens(api, pid, g):
             if str(r[1]) == "Mensagem":
                 eh_cmd = _sa(ap_de) in comando
                 dest = [x.strip() for x in str(r[6]).split(";") if x.strip()]
-                if not eh_cmd and any(_sa(x) not in comando for x in dest):
-                    gr.append((f"'Mensagens'!I{i}", "recusada: irmão só pode mandar para o comando")); continue
+                if not eh_cmd and len(dest) != 1:
+                    gr.append((f"'Mensagens'!I{i}", "recusada: irmão manda para um irmão de cada vez")); continue
                 if not eh_cmd and enviadas_hoje.get(de, 0) >= MSG_LIMITE_IRMAO:
                     gr.append((f"'Mensagens'!I{i}", f"recusada: limite de {MSG_LIMITE_IRMAO} mensagens por dia")); continue
                 emails = [por_ap[_sa(x)][0] for x in dest if _sa(x) in por_ap and "@" in por_ap[_sa(x)][0] and por_ap[_sa(x)][0] != de]

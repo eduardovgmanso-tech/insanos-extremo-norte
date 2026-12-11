@@ -450,7 +450,7 @@ function otpPedaco(d,viaDigital){const c=otpCache()[d];
   return new Promise(resolve=>{const box=document.getElementById("otpBox"),msg=document.getElementById("otpMsg"),inp=document.getElementById("otpC");
     const fim=s=>{box.hidden=true;["cpf","b"].forEach(id=>document.getElementById(id).hidden=false);document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="");resolve(s)};
     const pedir=async()=>{msg.textContent="Enviando o código…";try{const j=await otpPost({tipo:"otp_pedir",email:d});
-        msg.innerHTML=j.ok?`📧 Enviamos um código para <b>${d.replace(/</g,"&lt;")}</b>. Digite abaixo. Não chegou? Confira o <b>spam</b>.`:"⚠️ "+(j.erro||"Não consegui enviar o código.");
+        msg.innerHTML=j.ok?`📧 Enviamos um código para <b>${d.replace(/</g,"&lt;")}</b>. Digite abaixo.<span style="display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(233,185,73,.12);border:1px solid rgba(233,185,73,.35);text-align:left;line-height:1.35">Não chegou em 1 minuto? Procure na pasta <b>Spam</b> (ou Lixo eletrônico) e toque em <b>“Não é spam”</b>: os próximos códigos chegam direto na caixa de entrada.</span>`:"⚠️ "+(j.erro||"Não consegui enviar o código.");
         if(!j.ok&&/cadastrado/.test(j.erro||""))setTimeout(()=>fim(null),2500)}
       catch(e){msg.textContent="⚠️ Não consegui enviar o código agora. Confira a internet e toque em Reenviar."}};
     ["cpf","b","bioB"].forEach(id=>{const x=document.getElementById(id);if(x)x.hidden=true});document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="none");
@@ -1126,7 +1126,7 @@ document.getElementById("app").innerHTML=`<div class="top"><img src="${CAV}" alt
 <div class="cart-bts"><button id="cartBt">🪪 Minha carteirinha</button><button id="conqBt" aria-expanded="false">🏆 Minhas conquistas <span id="conqN"></span></button></div>
 <div id="conqBox" hidden></div>
 <button class="sos-meu" onclick="abrirSOS()">🆘 SOS · Preciso de ajuda</button>
-<button class="msg-meu" onclick="abrirMensagens({modo:'irmao',comando:D.cmd||[]})">✉️ Mensagens · falar com o comando</button>
+<button class="msg-meu" onclick="abrirMensagens({modo:'irmao',comando:D.cmd||[],irmaos:D.irm||[]})">✉️ Mensagens · falar com o comando e os irmãos</button>
 ${D.enq&&D.enq.ops?`<div class="card" id="enqC" style="border-color:rgba(233,185,73,.55)"><h2 style="margin:0 0 4px">📊 Enquete do comando</h2><p style="margin:0 0 10px;font-weight:600">${es(D.enq.p)}</p><div id="enqOps" class="qbts" style="flex-wrap:wrap"></div><p class="nota" id="enqNota" style="margin:8px 0 0;font-size:12.5px"></p></div>`:""}
 <div class="tri" id="tri"></div>
 ${(D.prox||[]).length&&D.ru?`<details class="card mens-d" id="eventos"><summary><span><b>🗓️ Próximos eventos</b><small id="proxRes">${D.prox.length} evento${D.prox.length>1?"s":""}</small></span><i>›</i></summary><div id="proxL"></div>
@@ -2429,8 +2429,8 @@ function conquistas(){const ev=[...(D.ev||[])].sort((a,b)=>a[0]<b[0]?1:-1),cron=
 try{if(sessionStorage.getItem("ver_irmao")==="1"){const f=document.getElementById("comoIrmao");f.hidden=false;
   document.getElementById("voltarCmd").onclick=e=>{e.preventDefault();try{sessionStorage.removeItem("ver_irmao");sessionStorage.setItem("forcar_cmd","1");localStorage.setItem("ultima_visao","cmd");
     const em=sessionStorage.getItem("painel_email");if(em)sessionStorage.setItem("reentrar",em)}catch(_){}location.href=location.pathname}}}catch(_){}
-if(location.hash==="#mensagens")setTimeout(()=>{try{abrirMensagens({modo:"irmao",comando:D.cmd||[]})}catch(_){}},900);
-else setTimeout(()=>{try{msgNaoLidas({modo:"irmao",comando:D.cmd||[]})}catch(_){}},2500);document.addEventListener("visibilitychange",()=>{if(!document.hidden)avSinc()});
+if(location.hash==="#mensagens")setTimeout(()=>{try{abrirMensagens({modo:"irmao",comando:D.cmd||[],irmaos:D.irm||[]})}catch(_){}},900);
+else setTimeout(()=>{try{msgNaoLidas({modo:"irmao",comando:D.cmd||[],irmaos:D.irm||[]})}catch(_){}},2500);document.addEventListener("visibilitychange",()=>{if(!document.hidden)avSinc()});
 try{if(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)document.getElementById("instalar").hidden=true}catch(e){}
 document.getElementById("tTipo").onclick=ev=>{const b=ev.target.closest("[data-t]");if(!b)return;TT=b.dataset.t;ABERTO=-1;document.querySelectorAll("#tTipo button").forEach(x=>x.classList.toggle("on",x===b));desenha()};
 document.getElementById("tFil").onclick=ev=>{const b=ev.target.closest("[data-f]");if(!b)return;FF=b.dataset.f;ABERTO=-1;document.querySelectorAll("#tFil button").forEach(x=>x.classList.toggle("on",x===b));desenha()};
@@ -2538,7 +2538,8 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
                  "sede": str(DIV.get("sede_endereco", "")), "sede_n": str(DIV.get("sede_local", "")),
                  "mens": ({"st": PAG_MEU.get("st", {}).get(m["n"], ""), "lk": PAG_MEU.get("lk", {}).get(m["n"], ""), "venc": PAG_MEU.get("venc", ""),
                            "adm": next((x["n"] for x in membros if str(x.get("c", "")).strip().lower().startswith("adm")), "")} if PAG_MEU else None),
-                 "cmd": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]], "g": grupos[i], "div": DIV["nome"], "reg": DIV["regional"], "ano": ano, "ger": gerado,
+                 "cmd": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],
+                 "irm": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() not in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],   # ✉️ os outros irmãos (para mandar mensagem a qualquer um) "g": grupos[i], "div": DIV["nome"], "reg": DIV["regional"], "ano": ano, "ger": gerado,
                  "min": RANK_MIN_MEU, "pres": est[i][0], "ins": est[i][1],
                  "mf": [media(mesmo, 0), media(mesmo, 1)], "md": [media(todos, 0), media(todos, 1)],
                  "pf": posicao(i, mesmo), "pd": posicao(i, todos),
@@ -2769,7 +2770,7 @@ MSG_MODULO = r"""<style>
     return d.toDateString()===h.toDateString()?"hoje "+hm:d.toDateString()===ont.toDateString()?"ontem "+hm:d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+hm};
   window.abrirMensagens=async function(cfg){window.MSG_CFG=cfg=cfg||window.MSG_CFG||{};const q=quem();
     if(!window.SOS_URL||!q){abre(`<h3>📨 Mensagens</h3><p>Para usar as mensagens, entre uma vez no app com o seu e-mail e o código que chega no e-mail, neste celular.</p><button class="sosm-b" data-f>Fechar</button>`).querySelector("[data-f]").onclick=fecha;return}
-    const cx=abre(`<h3>📨 Mensagens</h3><button class="sosm-b verde" data-n style="margin:0 0 12px">✉️ ${cfg.modo==="adm"?"Nova mensagem":"Mensagem para o comando"}</button><div data-h><p>Carregando…</p></div><button class="sosm-b" data-f>Fechar</button>`);
+    const cx=abre(`<h3>📨 Mensagens</h3><button class="sosm-b verde" data-n style="margin:0 0 12px">✉️ Nova mensagem</button><div data-h><p>Carregando…</p></div><button class="sosm-b" data-f>Fechar</button>`);
     cx.querySelector("[data-f]").onclick=fecha;cx.querySelector("[data-n]").onclick=()=>escrever(cfg);
     let j;try{j=await post({tipo:"msg_hist",email:q.email,s:q.s})}catch(_){j={ok:false,erro:"sem internet?"}}
     const h=cx.querySelector("[data-h]");if(!h)return;
@@ -2796,7 +2797,7 @@ MSG_MODULO = r"""<style>
     cx.querySelector("[data-f]").onclick=fecha;cx.querySelector("[data-a]").onclick=()=>abrirMensagens(cfg)};
   function escrever(cfg){const q=quem();let modo=cfg.modo==="adm"?"todos":"um";
     const opts=cfg.modo==="adm"?null:(cfg.comando||[]);
-    const cx=abre(`<h3>✉️ ${cfg.modo==="adm"?"Nova mensagem":"Mensagem para o comando"}</h3>
+    const cx=abre(`<h3>✉️ Nova mensagem</h3>
       ${cfg.modo==="adm"?`<label class="msgm-lbl">Para</label><div class="msgm-tabs"><button data-m="todos">📣 Todos</button><button data-m="grupo">👥 Grupo</button><button data-m="um">👤 Um irmão</button></div>`:""}
       <div data-alvo></div>
       <label class="msgm-lbl">Mensagem</label><textarea class="msgm-txt" maxlength="300" placeholder="Escreva a mensagem"></textarea><div class="msgm-cont">0 / 300</div>
@@ -2816,7 +2817,8 @@ MSG_MODULO = r"""<style>
     const conta=()=>{const d=destino(),pre=ehImp()?"📌 Enviar como importante":"✉️ Enviar";env.textContent=d&&d.para.length>1?`${pre} para ${d.para.length} irmãos`:pre};
     if(impEl)impEl.onchange=conta;
     const desenha=()=>{cx.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===modo));
-      if(cfg.modo!=="adm")alvo.innerHTML=`<label class="msgm-lbl">Para quem</label><select class="msgm-sel"><option value="">Escolha…</option>${opts.map(o=>`<option value="${es(o.n)}">${es(o.n)}${o.c?" · "+es(o.c):""}</option>`).join("")}</select>`;
+      if(cfg.modo!=="adm"){const op=L=>L.map(o=>`<option value="${es(o.n)}">${es(o.n)}${o.c?" · "+es(o.c):""}</option>`).join("");   // ✉️ irmão: comando ou qualquer irmão
+        alvo.innerHTML=`<label class="msgm-lbl">Para quem</label><select class="msgm-sel"><option value="">Escolha…</option>${opts.length?`<optgroup label="👑 Comando">${op(opts)}</optgroup>`:""}${(cfg.irmaos||[]).length?`<optgroup label="👤 Irmãos">${op(cfg.irmaos)}</optgroup>`:""}</select>`}
       else if(modo==="grupo")alvo.innerHTML=`<label class="msgm-lbl">Grupo</label><select class="msgm-sel"><option value="">Escolha…</option>${Object.entries(cfg.grupos||{}).filter(([,v])=>v.length).map(([k,v])=>`<option value="${es(k)}">${es(k)} (${v.length})</option>`).join("")}</select>`;
       else if(modo==="um")alvo.innerHTML=`<label class="msgm-lbl">Irmão</label><select class="msgm-sel"><option value="">Escolha…</option>${(cfg.nomes||[]).map(o=>`<option value="${es(o.n)}">${es(o.n)}${o.c?" · "+es(o.c):""}</option>`).join("")}</select>`;
       else alvo.innerHTML=`<p style="font-size:13px;color:#BDB7AA;margin:10px 0 0">Vai para os ${(cfg.todos||[]).length} irmãos ativos.</p>`;
