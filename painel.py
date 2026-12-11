@@ -450,7 +450,9 @@ function otpPedaco(d,viaDigital){const c=otpCache()[d];
   return new Promise(resolve=>{const box=document.getElementById("otpBox"),msg=document.getElementById("otpMsg"),inp=document.getElementById("otpC");
     const fim=s=>{box.hidden=true;["cpf","b"].forEach(id=>document.getElementById(id).hidden=false);document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="");resolve(s)};
     const pedir=async()=>{msg.textContent="Enviando o código…";try{const j=await otpPost({tipo:"otp_pedir",email:d});
-        msg.innerHTML=j.ok?`📧 Enviamos um código para <b>${d.replace(/</g,"&lt;")}</b>. Digite abaixo.<span style="display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(233,185,73,.12);border:1px solid rgba(233,185,73,.35);text-align:left;line-height:1.35">Não chegou em 1 minuto? Procure na pasta <b>Spam</b> (ou Lixo eletrônico) e toque em <b>“Não é spam”</b>: os próximos códigos chegam direto na caixa de entrada.</span>`:"⚠️ "+(j.erro||"Não consegui enviar o código.");
+        const mascara=e=>{const[u,dom]=String(e).split("@"),n=Math.max(1,Math.min(3,u.length-2)),P=new Set();while(P.size<n)P.add(Math.floor(Math.random()*u.length));   // 3 letras em lugares sorteados (menos, se o e-mail for curto)
+          return [...u].map((c,i)=>P.has(i)?c:"*").join("")+"@"+(dom||"")};   // 🔒 e-mail disfarçado na tela
+        msg.innerHTML=j.ok?`📧 Enviamos um código para <b>${mascara(d).replace(/</g,"&lt;")}</b>. Digite abaixo.<span style="display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(233,185,73,.12);border:1px solid rgba(233,185,73,.35);text-align:left;line-height:1.35">Não chegou em 1 minuto? Procure na pasta <b>Spam</b> (ou Lixo eletrônico) e toque em <b>“Não é spam”</b>: os próximos códigos chegam direto na caixa de entrada.</span>`:"⚠️ "+(j.erro||"Não consegui enviar o código.");
         if(!j.ok&&/cadastrado/.test(j.erro||""))setTimeout(()=>fim(null),2500)}
       catch(e){msg.textContent="⚠️ Não consegui enviar o código agora. Confira a internet e toque em Reenviar."}};
     ["cpf","b","bioB"].forEach(id=>{const x=document.getElementById(id);if(x)x.hidden=true});document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="none");
@@ -2158,6 +2160,38 @@ ajustesAplicar();
   if(!ok){const t=document.getElementById("tri")||document.getElementById("enqC");if(t){const l=document.createElement("div");l.className="card lembra-av";
     l.innerHTML='<span>🔔 <b>Ative os avisos</b> para receber os lembretes, o SOS e as mensagens do comando.</span><button type="button">Ativar</button>';
     l.querySelector("button").onclick=()=>ajustesAbrir(true);t.after(l)}}})();
+// ---- 🚪 sair deste aparelho / 🗑️ apagar tudo deste aparelho (com confirmação dupla) ----
+window.limparAparelho=window.limparAparelho||function(nivel){if(document.querySelector(".limp-cx"))return;const tudo=nivel==="tudo",PAL=tudo?"APAGAR":"SAIR";
+  let temMoto=false,sinc=false;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^moto_/.test(k)&&localStorage.getItem(k).length>40)temMoto=true;if(/^cofre_/.test(k))sinc=true}}catch(_){}
+  const v=document.createElement("div");v.className="fa-veu";
+  const passo1=()=>{v.innerHTML=`<div class="fa-cx limp-cx" role="dialog" aria-label="${tudo?"Apagar tudo":"Sair"}"><h3 style="margin:0 0 6px">${tudo?"🗑️ Apagar tudo deste aparelho?":"🚪 Sair deste aparelho?"}</h3>
+    ${tudo?`<p style="margin:0 0 8px">Apaga <b>tudo o que o app guardou neste celular</b>: o acesso (código do e-mail e digital), os avisos, e também a <b>Minha moto</b> (abastecimentos, manutenção, serviços, viagens, diário com fotos, ficha de emergência), as suas fotos e a carteirinha.</p>
+      ${temMoto?(sinc?`<p class="nota" style="margin:0 0 8px;color:#7fd89f">🔄 A sincronização está ligada: os dados da Minha moto continuam guardados na nuvem. Para recuperar, ligue de novo com a <b>mesma senha</b>. As fotos não vão para a nuvem.</p>`
+        :`<p class="nota" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:rgba(179,38,30,.15);border:1px solid rgba(179,38,30,.5);color:#ffb4ab">⚠️ Os dados da <b>Minha moto</b> existem só neste celular. Se não fizer o <b>backup</b> antes (Minha moto › 💾 Backup › Salvar em arquivo), eles se perdem de vez.</p>`):""}`
+    :`<p style="margin:0 0 8px">Tira o seu acesso <b>deste celular</b>: o código do e-mail e a digital ficam esquecidos e os avisos param de chegar aqui. Para entrar de novo, use o e-mail e o código.</p>
+      <p class="nota" style="margin:0 0 8px">Os dados da <b>Minha moto</b>, as fotos e os ajustes <b>continuam</b> neste celular.</p>`}
+    <p class="nota" style="margin:0 0 12px">Nada muda na planilha nem para os outros irmãos: só este aparelho é limpo.</p>
+    <button type="button" class="btn" id="limpSeg" style="width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;background:${tudo?"#B3261E":"#E9B949"};color:${tudo?"#fff":"#141210"};font-weight:800">Continuar</button><button type="button" class="fa-fechar">Cancelar</button></div>`;
+    v.querySelector("#limpSeg").onclick=passo2};
+  const passo2=()=>{v.innerHTML=`<div class="fa-cx limp-cx" role="dialog" aria-label="Confirmar"><h3 style="margin:0 0 6px">${tudo?"🗑️ Tem certeza?":"🚪 Confirmar a saída"}</h3>
+    <p style="margin:0 0 10px">${tudo?"Esta ação <b>não pode ser desfeita</b>.":"Você vai precisar do código do e-mail para entrar de novo."}</p>
+    <label class="enq-f" style="display:block">Para confirmar, digite <b>${PAL}</b><input type="text" id="limpConf" autocomplete="off" autocapitalize="characters" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:11px;border-radius:10px;border:1px solid rgba(236,231,220,.25);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:18px;text-align:center;letter-spacing:2px"></label>
+    <button type="button" class="btn" id="limpOk" disabled style="width:100%;margin-top:10px;padding:13px;border-radius:12px;border:0;font-size:16px;background:${tudo?"#B3261E":"#E9B949"};color:${tudo?"#fff":"#141210"};font-weight:800;opacity:.45">${tudo?"🗑️ Apagar tudo":"🚪 Sair deste aparelho"}</button><button type="button" class="fa-fechar">Cancelar</button></div>`;
+    const c=v.querySelector("#limpConf"),ok=v.querySelector("#limpOk");c.oninput=()=>{const s=c.value.trim().toUpperCase()===PAL;ok.disabled=!s;ok.style.opacity=s?1:.45};setTimeout(()=>c.focus(),80);
+    ok.onclick=async()=>{ok.disabled=true;ok.textContent="⏳ Limpando…";await limpa();location.replace(location.pathname)}};
+  const limpa=async()=>{
+    // avisos: tira a inscrição deste celular (no aparelho e na lista de avisos da nuvem)
+    try{const r=await Promise.race([navigator.serviceWorker.ready,new Promise(x=>setTimeout(x,2500))]);const s=r&&await r.pushManager.getSubscription();
+      if(s){const u=(window.D&&D.push&&D.push.url)||(window.DADOS&&DADOS.push&&DADOS.push.url)||window.SOS_URL||"";if(u)try{await fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({tipo:"push_sair",endpoint:s.endpoint})})}catch(_){}await s.unsubscribe()}}catch(_){}
+    try{sessionStorage.clear()}catch(_){}
+    if(tudo){try{localStorage.clear()}catch(_){}
+      try{const L=indexedDB.databases?await indexedDB.databases():[{name:"insanos"},{name:"insanos_fotos"}];await Promise.all(L.map(d=>new Promise(r=>{try{const q=indexedDB.deleteDatabase(d.name);q.onsuccess=q.onerror=q.onblocked=()=>r()}catch(_){r()}})))}catch(_){}
+      try{for(const k of await caches.keys())await caches.delete(k)}catch(_){}
+      try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(_){}}
+    else{try{const fica=/^(moto_|motofoto_|foto_|cartfundo_|cartimg_|cofre_|ajustes_app$|sos_nome$)/;const K=[];for(let i=0;i<localStorage.length;i++)K.push(localStorage.key(i));
+        K.forEach(k=>{if(!fica.test(k))localStorage.removeItem(k)})}catch(_){}
+      try{await new Promise(r=>{const q=indexedDB.deleteDatabase("insanos");q.onsuccess=q.onerror=q.onblocked=()=>r()})}catch(_){}}};   // "insanos" = a identificação do SOS e dos avisos
+  v.onclick=e=>{if(e.target===v||e.target.closest(".fa-fechar"))v.remove()};document.body.appendChild(v);passo1()};
 function ajustesAbrir(rolar){if(document.querySelector(".aj-cx"))return;const v=document.createElement("div");v.className="fa-veu";
   const tela=()=>{const a=ajustesLer();v.innerHTML=`<div class="fa-cx aj-cx" role="dialog" aria-label="Ajustes do app"><h3 style="margin:0 0 4px">⚙️ Ajustes do app</h3>
     <p class="nota" style="margin:0 0 14px">Valem só para este celular.</p>
@@ -2166,12 +2200,15 @@ function ajustesAbrir(rolar){if(document.querySelector(".aj-cx"))return;const v=
     <div class="aj-letras">${[["","Normal"],["g","Grande"],["gg","Muito grande"]].map(([k,r])=>`<button type="button" data-l="${k}" aria-pressed="${(a.letra||"")===k}">${r}</button>`).join("")}</div>
     ${(()=>{let tem=false;try{tem=!!(window.TEM_ACESSOS||sessionStorage.getItem("ver_irmao")||localStorage.getItem("entrar_como")||document.getElementById("quadros3"))}catch(_){}
       if(!tem)return "";let m="";try{m=localStorage.getItem("entrar_como")||""}catch(_){}
-      return `<p style="margin:16px 0 8px;font-weight:700">🚪 Ao entrar no app</p><div class="aj-letras aj-ent">${[["","Última usada"],["cmd","Comando"],["irm","Irmão"]].map(([k,r])=>`<button type="button" data-e="${k}" aria-pressed="${m===k}">${r}</button>`).join("")}</div>`})()}
+      return `<p style="margin:16px 0 8px;font-weight:700">🚪 Ao entrar no app</p><div class="aj-letras aj-ent">${[["","Última usada"],["cmd","Comando"],["irm","Irmão"]].map(([k,r])=>`<button type="button" data-e="${k}" aria-pressed="${m===k}">${r}</button>`).join("")}</div>`})()}    <p id="ajLimpT" style="margin:20px 0 8px;font-weight:700">🧹 Limpar este aparelho</p>
+    <div class="qbts" style="flex-direction:column;gap:8px"><button type="button" class="aj-limp" data-limp="sair" style="width:100%;padding:12px;border-radius:12px;border:1px solid rgba(233,185,73,.45);background:rgba(233,185,73,.08);color:inherit;font:inherit;font-weight:700;text-align:left">🚪 Sair deste aparelho<small style="display:block;font-weight:400;opacity:.75;margin-top:2px">Esquece o código do e-mail, a digital e os avisos. Mantém a Minha moto.</small></button>
+      <button type="button" class="aj-limp" data-limp="tudo" style="width:100%;padding:12px;border-radius:12px;border:1px solid rgba(179,38,30,.6);background:rgba(179,38,30,.1);color:inherit;font:inherit;font-weight:700;text-align:left">🗑️ Apagar tudo deste aparelho<small style="display:block;font-weight:400;opacity:.75;margin-top:2px">Para celular trocado ou vendido. Apaga também a Minha moto e as fotos.</small></button></div>
     <button type="button" class="fa-fechar">Fechar</button></div>`;
     v.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{try{if(b.dataset.e)localStorage.setItem("entrar_como",b.dataset.e);else localStorage.removeItem("entrar_como")}catch(_){}tela()});
     v.querySelector("#ajEco").onclick=()=>{const b=ajustesLer();b.eco=!b.eco;try{localStorage.setItem("ajustes_app",JSON.stringify(b))}catch(_){}ajustesAplicar();if(!b.eco)document.querySelectorAll("video.fundo-video").forEach(x=>{try{x.play()}catch(_){}});tela()};
+    v.querySelectorAll("[data-limp]").forEach(b=>b.onclick=()=>{v.remove();limparAparelho(b.dataset.limp)});
     v.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const c=ajustesLer();c.letra=b.dataset.l;try{localStorage.setItem("ajustes_app",JSON.stringify(c))}catch(_){}ajustesAplicar();tela()});
-    const fe=v.querySelector(".fa-fechar");(window.__cfgNos||[]).forEach(n=>{if(fe)fe.before(n)})};   // instalar o app e avisos no celular
+    const fe=v.querySelector("#ajLimpT")||v.querySelector(".fa-fechar");(window.__cfgNos||[]).forEach(n=>{if(fe)fe.before(n)})};   // instalar o app e avisos no celular
   v.onclick=e=>{if(e.target===v||e.target.closest(".fa-fechar")){const g=document.getElementById("cfgGuarda");(window.__cfgNos||[]).forEach(n=>{if(g)g.appendChild(n)});v.remove()}};
   document.body.appendChild(v);tela();if(rolar){const a=document.getElementById("avisos"),cx=v.querySelector(".fa-cx");if(a&&cx)setTimeout(()=>a.scrollIntoView({block:"start"}),60)}}
 
