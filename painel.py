@@ -343,7 +343,8 @@ function entrar(){document.body.classList.add("fotos-on");document.body.classLis
     <p id="srDist" style="margin:0 0 12px;font-size:16px;font-weight:800;color:#E9B949">📍 Calculando a sua distância…</p>
     <div id="srMapaBox" style="display:none;margin:0 0 12px;border-radius:12px;overflow:hidden;border:1px solid rgba(236,231,220,.25)"><iframe id="srMapaF" title="Local do SOS" style="width:100%;height:280px;border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
     <div style="display:flex;flex-direction:column;gap:8px">
-      <button type="button" id="srIndo" class="sosG">🏍️ Estou indo (avisa e abre a rota)</button>
+      <button type="button" id="srIndo" class="sosG">🏍️ Estou indo (avisa e mostra no mapa)</button>
+      <button type="button" id="srVer" class="sosS">👀 Ver quem está indo</button>
       <button type="button" id="srMapa" class="sosS">📍 Ver no mapa</button><button type="button" id="srNao" class="sosS">Não consigo ir</button></div>
     <p id="srMsg" style="margin:10px 0 0;font-size:13px;color:#B8B2A6"></p></div>
   <h1>Extremo Norte<br>SP3</h1>
@@ -502,7 +503,10 @@ document.getElementById("sosConfSim").onclick=async()=>{const q=sosQuem();if(!q|
   m.textContent="Enviando o alerta para os irmãos…";let sosOk=false;
   try{const j=await otpPost({tipo:"sos",email:q.email,s:q.s,categoria:cat,lat:l?l.lat:null,lng:l?l.lng:null,ficha:(window.fichaSOS?fichaSOS(q.email):"")});
     if(j.ok&&j.nome){try{localStorage.setItem("sos_nome",j.nome)}catch(_){}sosTexto=monta(j.nome);try{await navigator.clipboard.writeText(sosTexto)}catch(_){}}
-    m.innerHTML=j.ok?"✅ <b>Alerta enviado!</b> Os irmãos recebem em 1 a 3 minutos. Agora mande também nos grupos:":"⚠️ "+(j.erro||"Não consegui enviar o alerta.")+" Mande nos grupos:";sosOk=!!j.ok}
+    m.innerHTML=j.ok?"✅ <b>Alerta enviado!</b> Os irmãos recebem em 1 a 3 minutos. Agora mande também nos grupos:":"⚠️ "+(j.erro||"Não consegui enviar o alerta.")+" Mande nos grupos:";sosOk=!!j.ok
+    if(j.ok&&j.id){window.__sosMeu={id:j.id,n:j.nome||"você",lat:l?l.lat:"",lng:l?l.lng:"",meu:1};const a=document.getElementById("sosAcoes");
+      if(a&&!document.getElementById("sosVerIndo"))a.insertAdjacentHTML("beforeend",`<button type="button" id="sosVerIndo" class="sosS">👀 Ver quem está vindo (mapa)</button>`);
+      const vb=document.getElementById("sosVerIndo");if(vb)vb.onclick=()=>sosAcompanhar(window.__sosMeu,false)}}
   catch(e){m.innerHTML="⚠️ Não consegui enviar o alerta (sem internet?). <b>Mande nos grupos:</b>"}
   aphColocar(document.getElementById("sosAcoes"),!sosOk,!sosOk,()=>({quem:localStorage.getItem("sos_nome")||"",nome,l,bairro:sosB,email:q.email}));   // 🚑 SMS para o APH
   if(!document.getElementById("sosMapaPv"))document.getElementById("sosAcoes").insertAdjacentHTML("beforebegin",`<img id="sosMapaPv" alt="Mapa do SOS" style="display:none;width:100%;max-width:340px;margin:10px auto;border-radius:12px">`);
@@ -555,6 +559,61 @@ window.aphColocar=function(alvo,antes,semNet,info){const L=aphLista();const ant=
     `<div style="font-size:12px;opacity:.75">Abre o SMS pronto com a sua localização; é só tocar em Enviar. SMS só precisa de sinal de celular.</div>`;
   if(antes&&alvo.firstChild)alvo.insertBefore(d,alvo.firstChild);else alvo.appendChild(d);
   d.querySelectorAll("[data-aph]").forEach(b=>b.onclick=()=>{const a=L[+b.dataset.aph];location.href="sms:"+String(a.tel).replace(/[^0-9+]/g,"")+"?&body="+encodeURIComponent(aphSmsTexto(info()))})};
+// ---- 🗺️ SOS: acompanhar quem está indo (posição a cada ~25 s enquanto o app estiver aberto; para sozinho em 1 h)
+function sosAcompanhar(S,indo){if(document.getElementById("sosAc"))return;const q=sosQuem();
+  if(!q||!P.otp){alert("Entre no app uma vez com o seu e-mail para usar o mapa do SOS.");return}
+  const tem=S.lat!==""&&S.lat!=null,rota=tem?`https://www.google.com/maps/dir/?api=1&destination=${S.lat}%2C${S.lng}&travelmode=driving`:"";
+  const v=document.createElement("div");v.id="sosAc";v.style.cssText="position:fixed;inset:0;z-index:9999;background:#0c0b0a;overflow:auto;padding:14px 12px calc(20px + env(safe-area-inset-bottom,0px));color:#ECE7DC;font-family:inherit";
+  const B="display:block;width:100%;margin-top:8px;padding:13px;border-radius:12px;font-weight:800;font-size:15px;";
+  v.innerHTML=`<div style="max-width:520px;margin:0 auto"><p style="margin:0 0 2px;font-weight:900;font-size:18px">🆘 SOS · ${String(S.meu?"o seu pedido":S.n).replace(/</g,"&lt;")}</p>
+    <p id="saSt" style="margin:0 0 10px;font-size:14px;color:#E9B949;font-weight:700"></p>
+    <canvas id="saMapa" width="960" height="720" style="width:100%;height:auto;border-radius:12px;display:block;background:#1b1a17"></canvas>
+    <div id="saLista" style="margin:10px 0 0"></div>
+    ${indo?`<button type="button" id="saRota" style="${B}border:0;background:#1f8f4e;color:#fff">🧭 Abrir a rota (Google Maps / Waze)</button>
+    <button type="button" id="saZap" style="${B}border:1px solid rgba(37,211,102,.6);background:rgba(37,211,102,.1);color:#ECE7DC">📍 Mandar localização em tempo real no WhatsApp</button>
+    <button type="button" id="saCheg" style="${B}border:0;background:#E9B949;color:#141210">✅ Cheguei</button>
+    <button type="button" id="saParar" style="${B}border:1px solid rgba(236,231,220,.3);background:transparent;color:#ECE7DC">⏹️ Parar de mostrar a minha posição</button>`:""}
+    <button type="button" id="saFechar" style="${B}border:1px solid rgba(236,231,220,.3);background:transparent;color:#ECE7DC">Fechar</button>
+    <p style="margin:10px 0 0;font-size:12px;color:#8f887d;line-height:1.4">${indo?"🔒 A sua posição aparece só para os irmãos, só neste SOS, e para sozinha em 1 hora. Ela é atualizada enquanto o app estiver aberto na tela; se você abrir a rota em outro app, ela pausa (os irmãos veem há quanto tempo foi a última).":"O mapa atualiza sozinho a cada 30 segundos."}</p></div>`;
+  document.body.appendChild(v);
+  let pos=[],eu=null,ultEnv=0,wid=null,wl=null,parou=!indo,msgFim="",fim=Date.now()+3600000,tm=null;const st=v.querySelector("#saSt");
+  const envia=(extra)=>otpPost(Object.assign({tipo:"sos_pos",email:q.email,s:q.s,id:S.id},eu?{lat:eu.lat,lng:eu.lng}:{},extra||{})).then(j=>{if(j&&j.ok){pos=j.pos||[];desenha()}}).catch(()=>{});
+  const busca=()=>otpPost({tipo:"sos_mapa",email:q.email,s:q.s,id:S.id}).then(j=>{if(j&&j.ok){pos=j.pos||[];desenha()}else if(j&&j.erro)st.textContent="⚠️ "+j.erro}).catch(()=>{st.textContent="⚠️ Sem internet agora. Tentando de novo…"});
+  const ha=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?"agora":m===1?"há 1 min":`há ${m} min`};
+  const desenha=async()=>{const L=v.querySelector("#saLista"),P2=pos.filter(p=>p.lat!=null&&!isNaN(p.lat));
+    L.innerHTML=P2.length?P2.map((p,k)=>{const d=tem?sosKm(p.lat,p.lng,+S.lat,+S.lng):null;
+      return `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(236,231,220,.1)"><b style="flex:none;width:28px;height:28px;border-radius:50%;background:${p.ch?"#1f8f4e":"#E9B949"};color:#111;display:grid;place-items:center">${k+1}</b>
+        <span style="flex:1"><b>${String(p.n).replace(/</g,"&lt;")}${p.eu?" (você)":""}</b>${p.ch?" · ✅ chegou":d!=null?` · ${d<1?Math.round(d*1000)+" m":d.toFixed(1).replace(".",",")+" km"}`:""}<br><small style="color:#BDB7AA">atualizado ${ha(p.t)}</small></span></div>`}).join("")
+      :`<p style="margin:0;font-size:14px;color:#BDB7AA">Ninguém a caminho ainda. Quando um irmão tocar em "Estou indo", ele aparece aqui.</p>`;
+    st.textContent=indo&&!parou?`🟢 Mostrando a sua posição · ${P2.length} irmão(s) a caminho`:(msgFim?msgFim+" · ":"")+`${P2.length} irmão(s) a caminho`;
+    // mapa: o SOS (vermelho) e quem está indo (dourado), no mesmo estilo do mapa dos abastecimentos
+    const cv=v.querySelector("#saMapa"),g=cv.getContext("2d"),W=cv.width,H=cv.height,pts=[...(tem?[{lat:+S.lat,lng:+S.lng,sos:1}]:[]),...P2];
+    if(!pts.length){g.fillStyle="#1b1a17";g.fillRect(0,0,W,H);g.fillStyle="#BDB7AA";g.font="28px Arial";g.textAlign="center";g.fillText("Sem localização para mostrar",W/2,H/2);g.textAlign="left";return}
+    const px=(la,lo,z)=>[(lo+180)/360*256*2**z,(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*256*2**z];let z=16;
+    for(;z>3;z--){const xs=pts.map(p=>px(p.lat,p.lng,z)[0]),ys=pts.map(p=>px(p.lat,p.lng,z)[1]);if(Math.max(...xs)-Math.min(...xs)<W-160&&Math.max(...ys)-Math.min(...ys)<H-200)break}
+    const xs=pts.map(p=>px(p.lat,p.lng,z)[0]),ys=pts.map(p=>px(p.lat,p.lng,z)[1]),x0=(Math.max(...xs)+Math.min(...xs))/2-W/2,y0=(Math.max(...ys)+Math.min(...ys))/2-H/2-30;
+    const ts=[];for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++)ts.push([tx,ty]);
+    const T=await Promise.all(ts.map(([tx,ty])=>new Promise(r=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>r([im,tx,ty]);im.onerror=()=>r(null);im.src=`https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`})));
+    g.fillStyle="#1b1a17";g.fillRect(0,0,W,H);T.forEach(t=>{if(!t)return;g.globalAlpha=.8;g.filter="grayscale(1) brightness(.62) contrast(1.15)";g.drawImage(t[0],t[1]*256-x0,t[2]*256-y0);g.filter="none";g.globalAlpha=1});
+    const pino=(a,b,cor,txt)=>{const r=30;g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=12;g.fillStyle=cor;g.beginPath();g.arc(a,b-46,r,Math.PI*.8,Math.PI*.2);g.lineTo(a,b);g.closePath();g.fill();g.restore();
+      g.strokeStyle="#111";g.lineWidth=5;g.stroke();g.fillStyle=cor==="#c62828"?"#fff":"#111";g.font="900 28px Arial";g.textAlign="center";g.fillText(txt,a,b-36);g.textAlign="left"};
+    pts.forEach(p=>{const [a,b]=px(p.lat,p.lng,z);const k=P2.indexOf(p);pino(a-x0,b-y0,p.sos?"#c62828":p.ch?"#1f8f4e":"#E9B949",p.sos?"SOS":String(k+1))});
+    g.fillStyle="rgba(255,255,255,.7)";g.font="16px Arial";g.textAlign="right";g.fillText("© OpenStreetMap",W-10,H-10);g.textAlign="left"};
+  const tela=async()=>{try{if(indo&&!parou&&"wakeLock" in navigator)wl=await navigator.wakeLock.request("screen")}catch(_){}};   // a tela não apaga enquanto mostra a posição
+  const para=(motivo)=>{parou=true;if(wid!=null)navigator.geolocation.clearWatch(wid);wid=null;try{wl&&wl.release()}catch(_){}
+    ["saCheg","saParar"].forEach(i=>{const b=v.querySelector("#"+i);if(b)b.style.display="none"});if(motivo){msgFim=motivo;st.textContent=motivo}};
+  if(indo&&navigator.geolocation){tela();
+    wid=navigator.geolocation.watchPosition(p=>{eu={lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)};
+      if(Date.now()>fim){envia({parar:1});para("⏹️ Parou de mostrar a sua posição (passou 1 hora).");return}
+      if(!parou&&Date.now()-ultEnv>25000){ultEnv=Date.now();envia()}},()=>{st.textContent="⚠️ Libere a localização para o app mostrar onde você está."},{enableHighAccuracy:true,maximumAge:15000,timeout:20000})}
+  busca();tm=setInterval(()=>{if(!document.hidden)busca()},30000);
+  const vis=()=>{if(!document.hidden){busca();if(indo&&!parou){tela();ultEnv=0}}};document.addEventListener("visibilitychange",vis);
+  const r=v.querySelector("#saRota");if(r)r.onclick=()=>{if(rota)window.open(rota,"_blank")||(location.href=rota)};
+  const zp=v.querySelector("#saZap");if(zp)zp.onclick=()=>{alert("No WhatsApp: abra a conversa ou o grupo, toque no 📎 (clipe) › Localização › Localização em tempo real.\n\nAssim os irmãos veem você no mapa mesmo com o celular bloqueado.");
+    location.href="https://wa.me/?text="+encodeURIComponent(`🏍️ Estou indo apoiar o *${S.n}* no SOS. Vou mandar a minha localização em tempo real aqui.`)};
+  const ch=v.querySelector("#saCheg");if(ch)ch.onclick=()=>{envia({cheguei:1});para("✅ Você marcou que chegou. Valeu, irmão!")};
+  const pr=v.querySelector("#saParar");if(pr)pr.onclick=()=>{if(!confirm("Parar de mostrar a sua posição para os irmãos?"))return;envia({parar:1});para("⏹️ Você parou de mostrar a sua posição.")};
+  v.querySelector("#saFechar").onclick=()=>{if(indo&&!parou&&!confirm("Fechar o mapa para de mostrar a sua posição. Fechar mesmo?"))return;if(indo&&!parou)envia({parar:1});para();clearInterval(tm);document.removeEventListener("visibilitychange",vis);v.remove()}}
 // ---- resposta ao SOS (aberta pela notificação): distância exata, "Estou indo" com aviso, grupos e rota
 (function(){const h=location.hash;if(!h.startsWith("#sos="))return;let S=null;
   try{const b=h.slice(5).split("&")[0].replace(/-/g,"+").replace(/_/g,"/");S=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+"=".repeat((4-b.length%4)%4)),c=>c.charCodeAt(0))))}catch(e){return}
@@ -584,7 +643,8 @@ window.aphColocar=function(alvo,antes,semNet,info){const L=aphLista();const ant=
     if(q)otpPost({tipo:"sos_indo",email:q.email,s:q.s,id:S.id,dist:km==null?null:+km.toFixed(1)}).catch(()=>{});
     else document.getElementById("srMsg").textContent="Entre no app uma vez com o seu e-mail para o seu aviso chegar ao irmão.";
     if(navigator.share){try{await navigator.share({text:tx})}catch(_){}}
-    if(rota)location.href=rota};
+    sosAcompanhar(S,true)};   // 🗺️ fica no app: mapa de quem está indo (a rota virou um botão)
+  document.getElementById("srVer").onclick=()=>sosAcompanhar(S,false);
 })();
 // a caveira enchendo de dourado enquanto o painel abre (some se aparecer erro ou o pedido do código)
 function carrega(mostra){let c=document.getElementById("carrega");
@@ -1057,6 +1117,11 @@ details{border-top:1px solid var(--linha);padding-top:8px;margin-top:8px}summary
 .tabs button.on{background:var(--ouro);color:#141210;border-color:var(--ouro)}.tabs.peq button{padding:6px;font-size:12.5px;font-weight:600}.tabs.peq button.on{background:rgba(233,185,73,.18);color:var(--ouro)}
 .ev .q{border:1px solid rgba(240,182,180,.5);background:transparent;color:#F2A3A3;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
 .qbox{background:rgba(236,231,220,.05);border-radius:12px;padding:10px;margin:4px 0 10px}.qbox pre{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0 0 8px}
+/* botões do evento: Vou / Não vou em cima e Agenda / Maps / Waze embaixo, sem passar da tela */
+.evbts{width:100%;box-sizing:border-box;padding-left:54px;margin-top:8px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.evbts button{grid-column:span 3;min-width:0;padding:10px 6px;border-radius:999px;border:1px solid var(--linha);background:transparent;color:var(--osso);font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evbts button.pq{grid-column:span 2;font-size:13px;padding:8px 4px}.evbts button.pq.so{grid-column:span 6}.evbts .qz{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+@media (max-width:380px){.evbts{padding-left:0}}
 .qbts{display:flex;gap:8px}.qbts button{flex:1;padding:9px;border-radius:999px;border:1px solid var(--linha);background:transparent;color:var(--osso);font-weight:700}.qbts .qz{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
 .mens-d summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.mens-d summary::-webkit-details-marker{display:none}
 .mens-d summary b{display:block;font-size:17px}.mens-d summary small{display:block;font-size:13.5px;color:#E9B949;font-weight:700;margin-top:2px}
@@ -1225,7 +1290,7 @@ function proxDesenha(){const el=document.getElementById("proxL");if(!el)return;l
   el.innerHTML=D.prox.map((e,k)=>{const st=loc[e.d+"|"+e.e]||e.st,dd=e.d.slice(8,10)+"/"+e.d.slice(5,7);
     const mt=st==="nao"?motivoGuardado(e):"",txt=st==="sim"?"✅ Você vai":st==="nao"?"❌ Você não vai"+(mt?` (${mt})`:""):"Ainda não respondeu";
     return `<div class="ev ${st==="sim"?"ok":st==="nao"?"nao":""}" style="flex-wrap:wrap"><span>${dd}</span><b style="flex:1;font-weight:600">${es(e.e)}</b>${e.clima?`<small style="width:100%;padding-left:54px;color:#BDB7AA">Previsão: ${es(e.clima)}</small>`:""}${e.hora||e.local?`<small style="width:100%;padding-left:54px;color:#E9B949;font-weight:600">${[e.hora&&"🕗 "+es(e.hora),e.local&&"📍 "+es(e.local)].filter(Boolean).join(" · ")}</small>`:""}<small class="nota" style="width:100%;padding-left:54px">${txt}</small>
-      <div class="qbts" style="width:100%;padding-left:54px;margin-top:6px"><button data-r="vou" data-k="${k}" class="${st==="sim"?"qz":""}">✅ Vou</button><button data-r="nao" data-k="${k}"${st==="nao"?' style="background:#7a2e2c;border-color:#7a2e2c;color:#fff"':""}>❌ Não vou</button><button data-ag="${k}">📅 Agenda</button>${e.mapa?`<button data-mp="${k}">🗺️ Maps</button><button data-wz="${k}">🚙 Waze</button>`:""}</div></div>`}).join("");
+      <div class="evbts"><button data-r="vou" data-k="${k}" class="${st==="sim"?"qz":""}">✅ Vou</button><button data-r="nao" data-k="${k}"${st==="nao"?' style="background:#7a2e2c;border-color:#7a2e2c;color:#fff"':""}>❌ Não vou</button><button data-ag="${k}" class="pq${e.mapa?"":" so"}">📅 Agenda</button>${e.mapa?`<button data-mp="${k}" class="pq">🗺️ Maps</button><button data-wz="${k}" class="pq">🚙 Waze</button>`:""}</div></div>`}).join("");
   el.querySelectorAll("[data-ag]").forEach(b=>b.onclick=()=>agendaAdd(D.prox[+b.dataset.ag]));
 el.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(D.prox[+b.dataset.mp].mapa),"_blank"));
 el.querySelectorAll("[data-wz]").forEach(b=>b.onclick=()=>window.open("https://waze.com/ul?navigate=yes&q="+encodeURIComponent(D.prox[+b.dataset.wz].mapa),"_blank"));

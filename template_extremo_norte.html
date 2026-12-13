@@ -3719,7 +3719,10 @@ const LW_TIPOS={
    ...lwBloco("🏍️","CONCENTRAÇÃO",[f.pe&&`*${f.pe}*`,f.pe_end,(f.pe||f.pe_end||f.pe_mapa)&&lwMapa(f.pe_end||f.pe,f.pe_mapa),(f.pe_chegada||f.pe_saida)&&[f.pe_chegada&&`Chegada *${lwHh(f.pe_chegada)}*`,f.pe_saida&&`Saída *${lwHh(f.pe_saida)}*`].filter(Boolean).join(" · ")]),
    ...lwBloco("💵","VALORES",[f.v_int&&`Integrante: *R$ ${f.v_int}*`,f.v_conv&&`Cunhada/Convidado: *R$ ${f.v_conv}*`,f.pix_nome&&`Pix: ${f.pix_nome}`,f.pix_chave&&`Chave: ${f.pix_chave}`]),
    ...lwBloco("📝","CONVITE",String(f.convite||"").split("\n")),SEP,"*Legenda:*","✅-Ira","🛠️-Staff","❌-Nao irei(justificativa)",BR,"*Dúvidas nos chame no privado*"]},
- original:{nome:"Copiar Original",campos:[["orig","Cole aqui a lista original do WhatsApp (o painel aproveita só o cabeçalho)","",1,"area"]],cru:true,
+ original:{nome:"Copiar Original",campos:[["orig","Cole aqui a lista original do WhatsApp (o painel aproveita só o cabeçalho)","",1,"area"],
+   ["_sec","📋 Informações lidas da lista: confira e corrija o que precisar (é isto que vai para o Lançar e a planilha)","",1,"sec"],
+   ["titulo","Título","",1],["sub","Subtítulo (opcional)","",1],["data","Data",""],["destino","Destino",""],["local","Local / endereço","",1],["mapa","Link do mapa","",1],
+   ["pe","P.E. (ponto de encontro)",""],["pe_end","Endereço do P.E.",""],["pe_mapa","Link do mapa do P.E.","",1],["conc_cheg","Concentração (horário)",""],["conc_saida","Saída (horário)",""],["obs","Observações","",1,"area"]],cru:true,
   cab:f=>lwCabecalhoOriginal(f.orig)}
 };
 // linha de integrante: "01. VI .Nome", "13.  X.Nome" ou qualquer linha que termine/continue com ".Apelido"
@@ -3743,7 +3746,8 @@ function lwOriginalCampos(txt){const L=lwCabecalhoOriginal(txt).map(l=>String(l)
     if(/^(Legenda|D[uú]vidas|Somente)/i.test(u)){fim=true;return}
     if(/🔥/.test(l)&&!f.sub){f.sub=u;return}
     if((m=u.match(/^DESTINO\s*:?\s*(.*)$/i))){if(m[1])f.destino=m[1].trim();ult=m[1]?"destino":"destino_nome";return}
-    if((m=u.match(/^(?:Local|Endere[cç]o)\s*:?\s*(.*)$/i))){if(m[1])f.local=f.local?f.local+" - "+m[1].trim():m[1].trim();ult=m[1]?"local":"local_nome";return}
+    if((m=u.match(/^(?:Local|Endere[cç]o)(?:\s+d[oae]s?\s+[^:]{1,20})?\s*:\s*(.*)$/i)||u.match(/^(?:Local|Endere[cç]o)\s+(.*)$/i))){   // "Local:", "Local do Evento:", "Endereço:"
+      if(m[1])f.local=f.local?f.local+" - "+m[1].trim():m[1].trim();ult=m[1]?"local":"local_nome";return}
     if(url(l)&&/^(Mapa\s*:?\s*)?https?:/i.test(u)){const k=/^pe/.test(ult)?"pe_mapa":"mapa";if(!f[k])f[k]=url(l);return}
     if((m=u.match(/^P\.?\s*E\.?\s*:?\s*(.*)$/i))&&/P\.?\s*E/i.test(u.slice(0,4))){if(m[1])f.pe=m[1].trim();ult=m[1]?"pe":"pe_nome";return}
     if(/^Concentra[cç][aã]o/i.test(u)&&!/\d/.test(u)){ult=/bonde/i.test(u)?"pe_nome":"hora";return}
@@ -3889,13 +3893,13 @@ function montarListas(){
   $("lwLer").onclick=()=>{const n=lwMarcasDoTexto($("lwColar").value,false);$("lwLido").textContent=`${n} marcação(ões) lida(s).`;lwListaUI();lwAtualiza()};
   $("lwLancar").onclick=()=>{
     const f=lw.f[lw.tipo],cabO=lw.tipo==="original"?lwCabecalhoOriginal(f.orig):null;
-    const iso=cabO?(lwOriginalCampos(f.orig).data||""):lwDataISO(f.data);
-    if(cabO){const oc=lwOriginalCampos(f.orig);f.titulo=oc.titulo||"";f.nome=""}
+    if(cabO&&!LW_ORIG_K.some(k=>f[k]))lwOrigPreenche();   // lista antiga, colada antes desta versão
+    const iso=lwDataISO(f.data);if(cabO)f.nome="";
     M.forEach(m=>{const v=lw.marca[m.n]||"";lanc[m.n]=v.startsWith(LW_ST)?"Staff":v.startsWith("✅")?"Sim":v==="❌"?"Não":""});
     Object.keys(lancJust).forEach(n=>delete lancJust[n]);M.forEach(m=>{if(lanc[m.n]==="Não"){const x=lwJustTexto(m.n);if(x)lancJust[m.n]=x}});
     Object.keys(lancStObs).forEach(n=>delete lancStObs[n]);M.forEach(m=>{if(lanc[m.n]==="Staff"){const x=lwStaffObs(m.n);if(x)lancStObs[m.n]=x}});   // 🛠️ observação do staff
     if($("lEv"))$("lEv").value="novo";
-    lancInfo=cabO?{tipo:"evento",f:Object.assign(lwOriginalCampos(f.orig),{assin:f.assin}),mapas:true}   // 📋 original: lê o cabeçalho colado (antes virava "reunião" com o endereço da sede)
+    lancInfo=cabO?{tipo:"evento",f:Object.assign(Object.fromEntries(LW_ORIG_K.map(k=>[k,f[k]||""]).filter(x=>x[1])),{assin:f.assin}),mapas:true}   // 📋 original: lê o cabeçalho colado (antes virava "reunião" com o endereço da sede)
       :{tipo:lw.tipo,f:Object.assign({},lw.f[lw.tipo]||{}),mapas:!!lw.mapas};
     {const fl=lwFlyLer();window.__lancFly=fl?{fl,data:iso||"",tit:String((lw.f[lw.tipo]||{}).titulo||"").trim()}:null;   // o fly acompanha o evento (na memória do app)
       try{if(fl){localStorage.setItem("lanc_fly",fl);localStorage.setItem("lanc_fly_data",iso||"");localStorage.setItem("lanc_fly_tit",String((lw.f[lw.tipo]||{}).titulo||"").trim())}else{["lanc_fly","lanc_fly_data","lanc_fly_tit"].forEach(k=>localStorage.removeItem(k))}}catch(e){relatarErro("Levar para Lançar: guardar o fly",e)}}   // a lista inteira vai para o Lançar
@@ -4219,8 +4223,13 @@ async function lwLerFly(f,camera){
     avisoRapido((usados.size?`✅ Fly lido pelo ${fonte}: ${usados.size} campo(s) preenchido(s). Confira os campos.`:"⚠️ Li o fly, mas não reconheci os campos. Preencha à mão.")+porque,!usados.size);
   }catch(e){st.textContent="";avisoRapido("Não consegui ler esse fly. Tente uma foto mais nítida.",1)}
   finally{clearInterval(timer);if(w)await w.terminate()}}
+// 📋 Copiar Original: lê o cabeçalho colado e preenche os campos de conferência (os editados à mão ficam como estão)
+const LW_ORIG_K=["titulo","sub","data","destino","local","mapa","pe","pe_end","pe_mapa","conc_cheg","conc_saida","obs"];
+function lwOrigPreenche(){if(lw.tipo!=="original")return;const F=lw.f.original,oc=lwOriginalCampos(F.orig||""),ed=F._ed||{};
+  if(oc.data){const m=oc.data.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)oc.data=`${m[3]}/${m[2]}/${m[1]}`}
+  LW_ORIG_K.forEach(k=>{if(ed[k])return;F[k]=oc[k]||"";const el=$("lwCampos").querySelector(`[data-lwc="${k}"]`);if(el&&document.activeElement!==el)el.value=el.type==="date"?lwDataISO(F[k]):F[k]})}
 function lwCampos(){lwCarregar(lw.tipo);const f=lw.f[lw.tipo];setTimeout(lwOrigFlyUI,0);
-  $("lwCampos").innerHTML=(lw.tipo==="original"?"":`<label class="inteiro lw-check"><span><input type="checkbox" id="lwMapas" ${lw.mapas?"checked":""}> Incluir link do Google Maps nos endereços</span></label>`)+LW_TIPOS[lw.tipo].campos.map(([k,r,,inteiro,tipo])=>tipo==="base"?lwCampoBase(f):tipo==="sede"?lwCampoSede(f):tipo==="assin"?lwCampoAssin(f):
+  $("lwCampos").innerHTML=(lw.tipo==="original"?"":`<label class="inteiro lw-check"><span><input type="checkbox" id="lwMapas" ${lw.mapas?"checked":""}> Incluir link do Google Maps nos endereços</span></label>`)+LW_TIPOS[lw.tipo].campos.map(([k,r,,inteiro,tipo])=>tipo==="sec"?`<p class="inteiro" id="lwOrigSec" style="margin:14px 0 2px;padding:10px 12px;border-radius:10px;background:rgba(233,185,73,.1);border:1px solid rgba(233,185,73,.35);font-weight:700;font-size:14px;line-height:1.35">${esc(r)}</p>`:tipo==="base"?lwCampoBase(f):tipo==="sede"?lwCampoSede(f):tipo==="assin"?lwCampoAssin(f):
     tipo==="hora"?lwCampoHora(k,r,f[k]||""):tipo==="data"?`<label>${esc(r)}<input type="date" data-lwc="${k}" value="${esc(lwISO(f[k]))}"></label>`:`<label class="${inteiro?"inteiro":""} ${tipo==="livre"?"lw-livre":""}" ${tipo==="livre"&&LW_SEDE&&lw.tipo==="reuniao"&&f.sede!=="livre"?"hidden":""}>${esc(r)}${
     tipo==="area"?`<textarea data-lwc="${k}">${esc(f[k]||"")}</textarea>`:`<input type="text" data-lwc="${k}" value="${esc(f[k]||"")}" ${k==="data"?'placeholder="dd/mm/aaaa" inputmode="numeric"':""}>`}</label>${(LW_MAPA_CAMPOS[lw.tipo]||[]).includes(k)?`<div class="lw-mapa" id="lwm_${k}"></div>`:""}`).join("");
   Object.keys(lwMapaUlt).forEach(x=>delete lwMapaUlt[x]);setTimeout(lwMapasPrevia,50);
@@ -4231,7 +4240,8 @@ function lwCampos(){lwCarregar(lw.tipo);const f=lw.f[lw.tipo];setTimeout(lwOrigF
     else F[k]=ev.target.value;
     if(k==="sede"){$("lwCampos").querySelectorAll(".lw-livre").forEach(l=>l.hidden=F.sede!=="livre");
       const s=ev.target.parentNode.querySelector("small");if(s)s.textContent=F.sede!=="livre"?LW_SEDE.endereco:"";lwMapasPrevia()}
-    if(k==="orig")lwMarcasDoTexto(ev.target.value,true);
+    if(k==="orig"){lwMarcasDoTexto(ev.target.value,true);lwOrigPreenche()}
+    else if(lw.tipo==="original"){F._ed=F._ed||{};F._ed[k]=1}   // corrigido à mão: a lista colada não sobrescreve mais
     if(["endereco","local","pe_end"].includes(k)){clearTimeout(lwMapaTimer);lwMapaTimer=setTimeout(lwMapasPrevia,900)}
     const lb_=ev.target.closest("label");if(lb_)lb_.classList.remove("lido-fly");
     lwGuardar();lwAtualiza()};
