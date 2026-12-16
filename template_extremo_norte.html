@@ -555,7 +555,7 @@ body.adm[data-view="kit"] .v-painel{display:none!important}
 body.adm[data-view="kit"] .periodo{display:none}
 #kcZap[aria-disabled=true]{opacity:.45;pointer-events:none}
 #kcPrev{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;background:rgba(0,0,0,.4);border:1px solid var(--linha);border-radius:10px;padding:14px;max-height:70vh;overflow:auto;margin:0}
-body.adm #fichaView{display:none}
+body.adm #fichaView{display:none} #fichaView [data-cadab]:not(.cab-on){display:none!important} #fichaView [hidden]{display:none!important} .cad-abas{display:flex!important;width:100%;margin:0 0 14px} .cad-abas button{flex:1;padding:10px 4px} .cad-abas button[aria-selected="true"]{background:#E9B949;color:#111} .cad-tit{margin:0 0 8px} .cad-sub{font-size:17px} .cad-lugar{color:#7fd18b} .cad-lugar.alerta{color:#E9B949} .mc-card{border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0 0 10px;background:rgba(0,0,0,.35)} .mc-card .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .mc-card .mc-top b{color:#E9B949}
 body.adm[data-view="ficha"] #fichaView{display:block}
 body.adm[data-view="ficha"] .v-painel{display:none!important}
 body.adm[data-view="ficha"] .periodo{display:none}
@@ -1085,16 +1085,19 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
   </section>
 
   <section class="painel js so-adm" id="fichaView">
-    <div class="cad-bloco" style="margin-top:0;border-top:0;padding-top:0">
-      <h2>📇 Dados do integrante</h2>
+    <div class="seg cad-abas" id="cadAbas" role="tablist"><button type="button" data-cab="novo">➕ Inserir novo</button><button type="button" data-cab="alt">✏️ Alteração</button><button type="button" data-cab="cargo">🔁 Mudar cargo</button></div>
+    <h2 class="cad-tit" data-cadab="novo">➕ Inserir novo integrante</h2>
+    <h2 class="cad-tit" data-cadab="alt">✏️ Alteração de integrante</h2>
+    <div class="cad-bloco" data-cadab="alt" style="margin-top:0;border-top:0;padding-top:0">
+      <h2 class="cad-sub">📇 Dados do integrante</h2>
       <p class="sub">Escolha o irmão: todos os dados dele saem prontos para copiar e mandar no WhatsApp.</p>
       <div class="lw-campos"><label class="inteiro">Integrante<select id="diQuem"></select></label>
         </div>
       <pre class="lw-prev" id="diTexto" style="white-space:pre-wrap;margin-top:10px" hidden></pre>
       <div class="lw-bts" id="diBts" hidden><button type="button" class="btn" id="diCopiar">📋 Copiar</button><button type="button" class="btn zap" id="diZap">Abrir no WhatsApp</button></div>
     </div>
-    <div class="pag-cab"><div><h2 style="margin:0">Ficha de cadastro</h2><p class="sub" style="margin:4px 0 0">Mande a ficha para o novo irmão preencher e devolver pelo WhatsApp.</p></div></div>
-    <div class="lw-grade">
+    <div class="pag-cab" data-cadab="novo"><div><h2 class="cad-sub" style="margin:0">1️⃣ Mandar a ficha</h2><p class="sub" style="margin:4px 0 0">Mande a ficha para o novo irmão preencher e devolver pelo WhatsApp.</p></div></div>
+    <div class="lw-grade" data-cadab="novo">
       <div class="lw-campos" id="fcCampos">
         <label>Telefone do novo integrante (com DDD)<input type="tel" id="fcTel" inputmode="tel" placeholder="(11) 91234-5678" autocomplete="off"></label>
         <label>Nome ou apelido (opcional)<input type="text" id="fcNome" placeholder="Para personalizar o boas-vindas"></label>
@@ -1116,8 +1119,8 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
         <pre id="fcPrev"></pre>
       </div>
     </div>
-    <div class="cad-bloco">
-      <h2>➕ Novo integrante</h2>
+    <div class="cad-bloco" data-cadab="novo">
+      <h2 class="cad-sub">2️⃣ Colar a resposta e efetivar</h2>
       <p class="sub">O cadastro fica guardado neste aparelho até você apagar. Quando ele entrar de fato, toque em <b>Efetivar entrada</b>.</p>
       <div class="lanc-acoes" style="margin:10px 0">
         <label hidden>Cadastros<select id="cadSel"></select></label>
@@ -1132,12 +1135,12 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
       <div class="lw-campos" id="cadCampos">
         <label>Apelido (nome da tarjeta) *<input type="text" data-cad="ap"></label>
         <label>Nº do sistema *<input type="text" data-cad="num" inputmode="numeric"></label>
-        <label>Cargo/função *<input type="text" data-cad="cargo" list="cadCargos" placeholder="Ex.: Camiseta (Grau X)"></label>
-        <label>Grau *<input type="text" data-cad="grau" list="cadGraus" placeholder="Ex.: X"></label>
-        <label class="inteiro">Entra na lista depois de *<select data-cad="apos" id="cadApos"></select></label>
+        <label>Cargo/função *<select data-cad="cargo" id="cadCargo"></select></label>
+        <label id="cadGrauL">Grau *<input type="text" data-cad="grau" id="cadGrau" list="cadGraus" placeholder="Ex.: VI"></label>
+        <p class="nota inteiro cad-lugar" id="cadLugar" style="margin:0"></p>
         <label>Tipo de entrada<select data-cad="tipoEnt" id="cadTipoEnt"><option value="novo">🆕 Novo integrante</option><option value="transf">🔁 Transferência (de outra divisão)</option></select></label>
         <label>Na divisão desde<input type="date" data-cad="divDesde" id="cadDivDesde"></label>
-        <label>Entrada no MC<input type="date" data-cad="mcDesde" id="cadMcDesde"><small class="nota" style="font-weight:400">Na transferência, a data em que ele entrou no Insanos (conta para os Pins). No novo integrante, pode deixar em branco.</small></label>
+        <label>Entrada no MC<input type="date" data-cad="mcDesde" id="cadMcDesde"><small class="nota" style="font-weight:400">Na transferência, a data em que ele entrou no Insanos (conta para os Pins e para o lugar na lista). No novo integrante, pode deixar em branco: vale a data de entrada na divisão.</small></label>
         <label class="inteiro">Aparece nas listas a partir de<select data-cad="listaDe" id="cadListaDe"></select><small class="nota" style="font-weight:400">Antes disso, ele não aparece na Lista, no Lançar e na Presença, não conta na porcentagem e não recebe convites.</small></label>
         <label id="cadListaDataL" hidden>Data<input type="date" data-cad="listaData" id="cadListaData"></label>
         <label class="inteiro">Nome completo<input type="text" data-cad="nome"></label>
@@ -1151,35 +1154,30 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
       <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn zap" id="cadEfetivar">✅ Efetivar entrada</button></div>
       <p class="nota" id="cadAviso"></p>
     </div>
+        <div class="cad-bloco" data-cadab="alt">
+      <h2 class="cad-sub">👥 Afastar, reativar ou excluir</h2>
+      <div class="lw-campos" id="sitCampos">
+        <label>Integrante<select id="sitQuem"></select></label>
+        <label>O que fazer<select id="sitAcao"></select></label>
+        <label id="sitDesdeRot">Data do pedido de afastamento<input type="date" id="sitDesde"></label>
+        <p class="nota inteiro cad-lugar" id="sitLugar" style="margin:0"></p>
+      </div>
+      <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn" id="sitGerar">Gerar alteração</button></div>
+      <p class="nota" id="sitAviso"></p>
+    </div>
+    <div class="cad-bloco" data-cadab="cargo" style="margin-top:0;border-top:0;padding-top:0">
+      <h2>🔁 Mudar cargo</h2>
+      <p class="sub">Escolha para onde o irmão vai. O grau e o lugar na lista saem sozinhos: comando no topo (Diretor, Sub Diretor, Social e ADM) e depois Full, Meio, PP e Camiseta, do mais antigo no MC para o mais novo. A presença, os insights e os pagamentos acompanham o irmão.</p>
+      <div id="mcLista" style="margin-top:12px"></div>
+      <div class="lw-bts" style="margin-top:4px"><button type="button" class="btn" id="mcMais">➕ Adicionar outra mudança</button><button type="button" class="btn zap" id="mcGerar">Gerar alteração</button></div>
+      <p class="nota" style="margin:8px 0 0">A assinatura da mensagem de pagamentos é automática: assina quem tem o cargo de ADM.</p>
+      <p class="nota" id="mcAviso"></p>
+    </div>
     <div class="cad-bloco" id="pushBloco" hidden>
       <h2>🔔 Notificações neste aparelho</h2>
       <p class="sub" id="pushStatus">Verificando…</p>
       <div class="lw-bts"><button type="button" class="btn" id="pushAtivar2">🔔 Ativar</button><button type="button" class="btn lw-limpar" id="pushDesativar">Desativar</button></div>
       <button type="button" class="sair-link" id="bdTg2" style="margin:8px 0 0">🔕 Não receber o bom-dia das 9h</button>
-    </div>
-    <div class="cad-bloco">
-      <h2>👥 Integrantes: afastar, reativar ou excluir</h2>
-      <div class="lw-campos" id="sitCampos">
-        <label>Integrante<select id="sitQuem"></select></label>
-        <label>O que fazer<select id="sitAcao"></select></label>
-        <label id="sitDesdeRot">Data do pedido de afastamento<input type="date" id="sitDesde"></label>
-        <label id="sitAposRot" class="inteiro">Volta para a lista depois de<select id="sitApos"></select></label>
-      </div>
-      <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn" id="sitGerar">Gerar alteração</button></div>
-      <p class="nota" id="sitAviso"></p>
-    </div>
-    <div class="cad-bloco">
-      <h2>🔁 Mudar cargo</h2>
-      <p class="sub">Promoção, troca de função ou de grau. O painel ajusta a planilha inteira: o cargo, a ordem da lista e as colunas da Presença e dos Insights (com todas as marcações), e a situação dos pagamentos acompanha o irmão.</p>
-      <div class="lw-campos">
-        <label>Integrante<select id="mcQuem"></select></label>
-        <label>Novo cargo<input type="text" id="mcCargo" list="cadCargos" placeholder="Ex.: ADM (Estágio)"></label>
-        <label>Grau<select id="mcGrau"><option value="">(mantém)</option><option>VI</option><option>VIII</option><option>IX</option><option>X</option></select></label>
-        <label>Fica na lista depois de<select id="mcApos"></select></label>
-        <p class="nota inteiro" style="margin:0">A assinatura da mensagem de pagamentos é automática: assina quem tem o cargo de ADM.</p>
-      </div>
-      <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn" id="mcGerar">Gerar alteração</button></div>
-      <p class="nota" id="mcAviso"></p>
     </div>
   </section>
 
@@ -3833,7 +3831,12 @@ function lwJustCarregar(t){let v={};try{v=JSON.parse(localStorage.getItem("lw_j_
 const LW_JUST=["Trabalho","Família","Não Respondeu","Viagem"];
 // 🛠️ staff = presença garantida (conta como "vai"); a observação fica embaixo do nome, como a justificativa do ❌
 const LW_ST="🛠️";const lwVai=v=>{v=String(v||"");return v.startsWith("✅")||v.startsWith(LW_ST)};
-function lwMarcas(){const m=LW_TIPOS[lw.tipo].marcas||["✅","❌"];if(m.includes(LW_ST))return m;const i=m.indexOf("❌");return i<0?[...m,LW_ST]:[...m.slice(0,i),LW_ST,...m.slice(i)]}
+function lwStaffOn(){try{if(localStorage.getItem("lw_staff_"+lw.tipo)==="1")return true}catch(_){}return Object.values(lw.marca||{}).some(v=>String(v||"").startsWith(LW_ST))}   // 🛠️ "Terá Staff": marcado à mão ou alguém já marcado como staff
+function lwStaffDefine(on){try{localStorage.setItem("lw_staff_"+lw.tipo,on?"1":"0")}catch(_){}}
+// legenda: sem "Terá Staff" some a linha 🛠️-Staff; com ele, a linha aparece logo depois do ✅-Ira (vale também para a lista original colada)
+function lwLegendaStaff(t){const on=lwStaffOn(),re=/^[ \t]*🛠️?[ \t]*-[ \t]*Staff[^\n]*\n?/gim;
+  if(!on)return t.replace(re,"");if(re.test(t))return t;return t.replace(/^([ \t]*✅[ \t]*-[ \t]*Ir[^\n]*)$/im,"$1\n🛠️-Staff")}
+function lwMarcas(){const m=(LW_TIPOS[lw.tipo].marcas||["✅","❌"]).filter(x=>x!==LW_ST||lwStaffOn());if(m.includes(LW_ST)||!lwStaffOn())return m;const i=m.indexOf("❌");return i<0?[...m,LW_ST]:[...m.slice(0,i),LW_ST,...m.slice(i)]}
 function lwStaffObs(n){return String(((lw.just||{})[LW_ST+n]||{}).txt||"").trim()}
 function lwJustTexto(n){const j=(lw.just||{})[n];if(!j)return "";return j.op==="livre"?String(j.txt||"").trim():j.op}
 function lwFaltaJust(){return M.filter(m=>lw.marca[m.n]==="❌"&&!lwJustTexto(m.n)).map(m=>m.n)}
@@ -4229,11 +4232,15 @@ function lwOrigPreenche(){if(lw.tipo!=="original")return;const F=lw.f.original,o
   if(oc.data){const m=oc.data.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)oc.data=`${m[3]}/${m[2]}/${m[1]}`}
   LW_ORIG_K.forEach(k=>{if(ed[k])return;F[k]=oc[k]||"";const el=$("lwCampos").querySelector(`[data-lwc="${k}"]`);if(el&&document.activeElement!==el)el.value=el.type==="date"?lwDataISO(F[k]):F[k]})}
 function lwCampos(){lwCarregar(lw.tipo);const f=lw.f[lw.tipo];setTimeout(lwOrigFlyUI,0);
-  $("lwCampos").innerHTML=(lw.tipo==="original"?"":`<label class="inteiro lw-check"><span><input type="checkbox" id="lwMapas" ${lw.mapas?"checked":""}> Incluir link do Google Maps nos endereços</span></label>`)+LW_TIPOS[lw.tipo].campos.map(([k,r,,inteiro,tipo])=>tipo==="sec"?`<p class="inteiro" id="lwOrigSec" style="margin:14px 0 2px;padding:10px 12px;border-radius:10px;background:rgba(233,185,73,.1);border:1px solid rgba(233,185,73,.35);font-weight:700;font-size:14px;line-height:1.35">${esc(r)}</p>`:tipo==="base"?lwCampoBase(f):tipo==="sede"?lwCampoSede(f):tipo==="assin"?lwCampoAssin(f):
+  $("lwCampos").innerHTML=(lw.tipo==="original"?"":`<label class="inteiro lw-check"><span><input type="checkbox" id="lwMapas" ${lw.mapas?"checked":""}> Incluir link do Google Maps nos endereços</span></label>`)+`<label class="inteiro lw-check"><span><input type="checkbox" id="lwStaff" ${lwStaffOn()?"checked":""}> 🛠️ Terá Staff</span></label>`+LW_TIPOS[lw.tipo].campos.map(([k,r,,inteiro,tipo])=>tipo==="sec"?`<p class="inteiro" id="lwOrigSec" style="margin:14px 0 2px;padding:10px 12px;border-radius:10px;background:rgba(233,185,73,.1);border:1px solid rgba(233,185,73,.35);font-weight:700;font-size:14px;line-height:1.35">${esc(r)}</p>`:tipo==="base"?lwCampoBase(f):tipo==="sede"?lwCampoSede(f):tipo==="assin"?lwCampoAssin(f):
     tipo==="hora"?lwCampoHora(k,r,f[k]||""):tipo==="data"?`<label>${esc(r)}<input type="date" data-lwc="${k}" value="${esc(lwISO(f[k]))}"></label>`:`<label class="${inteiro?"inteiro":""} ${tipo==="livre"?"lw-livre":""}" ${tipo==="livre"&&LW_SEDE&&lw.tipo==="reuniao"&&f.sede!=="livre"?"hidden":""}>${esc(r)}${
     tipo==="area"?`<textarea data-lwc="${k}">${esc(f[k]||"")}</textarea>`:`<input type="text" data-lwc="${k}" value="${esc(f[k]||"")}" ${k==="data"?'placeholder="dd/mm/aaaa" inputmode="numeric"':""}>`}</label>${(LW_MAPA_CAMPOS[lw.tipo]||[]).includes(k)?`<div class="lw-mapa" id="lwm_${k}"></div>`:""}`).join("");
   Object.keys(lwMapaUlt).forEach(x=>delete lwMapaUlt[x]);setTimeout(lwMapasPrevia,50);
-  $("lwCampos").oninput=ev=>{if(ev.target.id==="lwMapas"){lw.mapas=ev.target.checked;try{localStorage.setItem("lw_mapas",lw.mapas?"1":"0")}catch(e){}lwAtualiza();return}
+  $("lwCampos").oninput=ev=>{if(ev.target.id==="lwStaff"){if(ev.type!=="change")return;const on=ev.target.checked,st=M.filter(m=>String(lw.marca[m.n]||"").startsWith(LW_ST));
+      if(!on&&st.length){if(!confirm(`${st.length} irmão(s) estão marcados como 🛠️ Staff. Desmarcar "Terá Staff" passa eles para ✅. Continuar?`)){ev.target.checked=true;return}
+        st.forEach(m=>{lw.marca[m.n]="✅";if(lw.just)delete lw.just[LW_ST+m.n]})}
+      lwStaffDefine(on);lwListaUI();lwAtualiza();return}
+    if(ev.target.id==="lwMapas"){lw.mapas=ev.target.checked;try{localStorage.setItem("lw_mapas",lw.mapas?"1":"0")}catch(e){}lwAtualiza();return}
     const k=ev.target.dataset.lwc;if(!k)return;const F=lw.f[lw.tipo];
     if(k==="base_sel"){F.base_sel=ev.target.value;F.base=ev.target.value==="__livre"?(F.base_livre||""):ev.target.value;$("lwLivre").hidden=ev.target.value!=="__livre";if(ev.target.value==="__livre")$("lwLivre").querySelector("input").focus()}
     else if(k==="base_livre"){F.base_livre=ev.target.value;F.base=ev.target.value}
@@ -4293,7 +4300,7 @@ function lwTexto(){const T=LW_TIPOS[lw.tipo],f={...lw.f[lw.tipo]};if(f.data)f.da
   const dEv2=lwDataEv(),ord=[...M].filter(m=>naLista(m,dEv2)).sort((a,b)=>a.o-b.o),blocos=blocosPorGrau(ord);
   const nm=T.corrido?lwNomeCurto:lwNome;
   const nomes=blocos.map(b=>b.map(m=>{const mk=lw.marca[m.n],j=mk==="❌"?lwJustTexto(m.n):mk===LW_ST?lwStaffObs(m.n):"";return nm(m)+(mk?" "+mk:"")+(j?" ("+j+")":"")}).join("\n")).join(ENTRE_GRAUS);
-  const txt=cab.join("\n")+"\n\n"+nomes+lwAssinatura(f)+lwAdesao(f);return T.cru?txt:zapFormatar(txt)}
+  const txt=lwLegendaStaff(cab.join("\n"))+"\n\n"+nomes+lwAssinatura(f)+lwAdesao(f);return T.cru?txt:zapFormatar(txt)}
 // lista completa = ninguém sem resposta e todo ❌ justificado
 function lwCompleta(){return M.every(m=>{const v=lw.marca[m.n]||"";return lwVai(v)||(v==="❌"&&!!lwJustTexto(m.n))})}
 function lwPctAdesao(){const t=M.length;return t?Math.round(M.filter(m=>lwVai(lw.marca[m.n])).length*100/t):0}
@@ -4350,7 +4357,7 @@ async function entregarFly(btn){const ant=btn.textContent;btn.textContent="Geran
     const url=URL.createObjectURL(blob),el=document.createElement("a");el.href=url;el.download=nome;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     btn.textContent="Fly salvo em Downloads";setTimeout(()=>btn.textContent=ant,4000)
   }catch(e){alert("Não consegui gerar o fly neste navegador.");btn.textContent=ant}finally{btn.disabled=false}}
-function lwAtualiza(){lwMarcasGuardar();if($("lwFly")){$("lwFly").hidden=!flyDisponivel();if($("lwFlyAviso"))$("lwFlyAviso").hidden=$("lwFly").hidden;$("lwFly").onclick=()=>entregarFly($("lwFly"))}const txt=lwTexto();$("lwPrev").textContent=txt;$("lwZap").href="https://wa.me/?text="+encodeURIComponent(txt);
+function lwAtualiza(){lwMarcasGuardar();if(Object.values(lw.marca||{}).some(v=>String(v||"").startsWith(LW_ST)))lwStaffDefine(true);{const cb=$("lwStaff");if(cb)cb.checked=lwStaffOn()}if($("lwFly")){$("lwFly").hidden=!flyDisponivel();if($("lwFlyAviso"))$("lwFlyAviso").hidden=$("lwFly").hidden;$("lwFly").onclick=()=>entregarFly($("lwFly"))}const txt=lwTexto();$("lwPrev").textContent=txt;$("lwZap").href="https://wa.me/?text="+encodeURIComponent(txt);
   const v=M.map(m=>lw.marca[m.n]||"");const nST=v.filter(x=>x.startsWith(LW_ST)).length;$("lwCont").innerHTML=`<b>${v.filter(lwVai).length}</b> vão${nST?` (${nST} 🛠️ no staff)`:""} · ${v.filter(x=>x==="❌").length} ❌ · ${v.filter(x=>!x).length} sem resposta`+
     (lwCompleta()?` · <span style="color:var(--presente);font-weight:600">adesão ${lwPctAdesao()}%</span>`:"");
   const sa=lwSemAssinatura();$("lwCopiar").classList.toggle("sem-assin",sa);$("lwZap").classList.toggle("sem-assin",sa);
@@ -4365,26 +4372,89 @@ function cadGuardar(l){try{localStorage.setItem(CAD_KEY,JSON.stringify(l))}catch
 let cadAtual=null;
 // ---- nuvem: os lançamentos vão direto para a planilha do Google (se falhar, o painel baixa o arquivo como antes) ----
 // lista do "Lançar evento" no mesmo formato das listas do WhatsApp
-async function nuvemEnviar(dados,msg){const N=DADOS.nuvem;if(!N||!N.url)return false;
+async function nuvemEnviar(dados,msg,quieto){const N=DADOS.nuvem;if(!N||!N.url)return false;
   let quem="";try{quem=sessionStorage.getItem("painel_email")||""}catch(e){}
   try{const r=await fetch(N.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:N.chave,quem,dados})});
     const j=await r.json().catch(()=>({}));if(!j.ok)throw new Error(j.erro||"recusado");
-    alert(`✅ ${msg||"Enviado para a planilha."}\n\nO painel é atualizado sozinho em uns 3 minutos (recarregue a página depois).`);return true}
+    if(!quieto)alert(`✅ ${msg||"Enviado para a planilha."}\n\nO painel é atualizado sozinho em uns 3 minutos (recarregue a página depois).`);return true}
   catch(e){alert("Não consegui enviar para a planilha agora ("+(e.message||e)+"). Vou baixar o arquivo, como antes.");return false}}
 async function cadArquivo(dados,nome){if(await nuvemEnviar(dados,"Alteração enviada para a planilha."))return true;const arq=new File([JSON.stringify(dados,null,1)],nome,{type:"application/json"});
   if(podeCompartilhar()){try{await navigator.share({files:[arq],title:arq.name});return true}catch(e){if(e&&e.name==="AbortError")return false}}
   const url=URL.createObjectURL(arq),a=document.createElement("a");a.href=url;a.download=arq.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return true}
 const cadSlug=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30);
 function cadOrdem(){return [...M_FULL].sort((a,b)=>a.o-b.o)}
+// ---- ordem automática da lista (a mesma regra da nuvem): comando (Diretor, Sub Diretor, Social, ADM) e depois Full, Meio, PP e Camiseta;
+//      dentro de cada grupo, do mais antigo no MC para o mais novo (empate: o mais velho de idade). "(Estágio)" não muda o lugar.
+const CARGO_ORD=["diretor","sub diretor","social","adm","full","meio","pp","camiseta"],CARGO_NOME=["Diretor","Sub Diretor","Social","ADM","Full","Meio","PP","Camiseta"];
+const CARGO_GRAU=[null,null,null,null,"VIII","IX","X","X"],CARGO_PLURAL=["","","","","Fulls","Meios","PPs","Camisetas"];
+function cargoRank(c){const z=zNorm(String(c||"").replace(/\(.*?\)/g," ")).replace(/-/g," ").replace(/\s+/g," ").trim();
+  for(const [k,i] of CARGO_ORD.map((k,i)=>[k,i]).sort((a,b)=>b[0].length-a[0].length))if(z.startsWith(k)||new RegExp("\\b"+k+"\\b").test(z))return i;return CARGO_ORD.length}
+const cargoEstagio=c=>/est[aá]gio/i.test(String(c||""));
+// o texto do cargo como já é escrito na planilha (ex.: "PP (Grau X)", "Sub Diretor(Estágio)"); sem exemplo, o formato padrão
+function cargoTexto(i,est){const todos=[...M_FULL.map(m=>m.c),...(DADOS.afastados||[]).map(a=>a.c)].filter(Boolean);
+  const ach=todos.find(c=>cargoRank(c)===i&&cargoEstagio(c)===!!(est&&i<4));if(ach)return ach;
+  if(i>=4)return `${CARGO_NOME[i]} (Grau ${CARGO_GRAU[i]})`;const base=todos.find(c=>cargoRank(c)===i&&!cargoEstagio(c))||CARGO_NOME[i];return est?`${base} (Estágio)`:base}
+const cargoDia=v=>{const t=String(v||"");if(!/^\d{4}-\d{2}-\d{2}/.test(t))return null;return Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10))/864e5};
+const cargoChave=(c,ent,nasc)=>[cargoRank(c),cargoDia(ent)??1e9,cargoDia(nasc)??1e9];
+const cargoCmp=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
+// onde o irmão fica: "Grau X · fica em 3º de 5 entre os PPs" (lista = quem está ativo; cada item {n,c,ent,nasc})
+function cargoLugar(lista,ap,cargo,ent,nasc){const i=cargoRank(cargo),eu=cargoChave(cargo,ent,nasc),outros=lista.filter(m=>zNorm(m.n)!==zNorm(ap));
+  if(i>=CARGO_ORD.length)return {txt:"⚠️ Cargo fora da regra da ordem: ele fica no fim da lista.",alerta:true};
+  if(i<4){const ant=outros.map(m=>({m,k:cargoChave(m.c,m.ent,m.nasc)})).filter(x=>cargoCmp(x.k,eu)<=0).sort((a,b)=>cargoCmp(a.k,b.k)).pop();
+    return {txt:`👑 Comando · ${ant?`fica logo depois de ${ant.m.n} (${cargoBase(ant.m.c)})`:"fica em primeiro na lista"}. O grau não muda.`}}
+  const g=outros.filter(m=>cargoRank(m.c)===i),pos=g.filter(m=>cargoCmp(cargoChave(m.c,m.ent,m.nasc),eu)<=0).length+1;
+  const dt=ent?`entrada no MC ${ent.slice(5,7)}/${ent.slice(0,4)}`:"sem data de entrada no MC na planilha";
+  return {txt:`✅ Grau ${CARGO_GRAU[i]} · fica em ${pos}º de ${g.length+1} entre os ${CARGO_PLURAL[i]} (${dt})`,alerta:!ent}}
+const cargoAtivos=()=>M_FULL.map(m=>({n:m.n,c:m.c,ent:m.ent||"",nasc:m.nasc||""}));
+function cargoOpcoes(sel){return '<option value="">Escolha…</option>'+CARGO_NOME.map((n,i)=>`<option value="${i}" ${String(sel)===String(i)?"selected":""}>${i<4?"👑 "+n:`${n} (Grau ${CARGO_GRAU[i]})`}</option>`).join("")}
+function cadAbas(){const b=$("cadAbas");if(!b)return;let a="novo";try{a=localStorage.getItem("cad_aba")||"novo"}catch(_){}
+  const mostra=x=>{b.querySelectorAll("[data-cab]").forEach(t=>t.setAttribute("aria-selected",t.dataset.cab===x));
+    document.querySelectorAll("#fichaView [data-cadab]").forEach(el=>el.classList.toggle("cab-on",el.dataset.cadab===x));try{localStorage.setItem("cad_aba",x)}catch(_){}};
+  b.onclick=ev=>{const t=ev.target.closest("[data-cab]");if(t){mostra(t.dataset.cab);window.scrollTo({top:0})}};mostra(a)}
+// 🔁 mudar cargo: várias mudanças de uma vez (cada cartão = um irmão)
+let mcItens=[{quem:"",para:"",est:false}];
+function mcDesenhar(){const L=$("mcLista");if(!L)return;const sim=cargoAtivos(),ord=cadOrdem();
+  L.innerHTML=mcItens.map((it,k)=>{const m=M_FULL.find(x=>x.n===it.quem);let info="";
+    if(m&&it.para!==""){const c=cargoTexto(+it.para,it.est),r=cargoLugar(sim,m.n,c,m.ent,m.nasc);info=`<p class="nota inteiro cad-lugar ${r.alerta?"alerta":""}" style="margin:0">${esc(r.txt)}</p>`;
+      const x=sim.find(y=>y.n===m.n);if(x)x.c=c}   // a próxima mudança já considera esta
+    return `<div class="mc-card" data-k="${k}"><div class="mc-top"><b>Mudança ${k+1}</b>${mcItens.length>1?`<button type="button" class="btn lw-limpar" data-mcdel="${k}" style="padding:4px 10px" aria-label="Tirar a mudança ${k+1}">✕</button>`:""}</div>
+      <div class="lw-campos"><label>Integrante<select data-mc="quem"><option value="">Escolha…</option>${ord.map(x=>`<option value="${esc(x.n)}" ${x.n===it.quem?"selected":""}>${esc(x.n)} · ${esc(x.c||"")}</option>`).join("")}</select></label>
+      <label>Vai para<select data-mc="para">${cargoOpcoes(it.para)}</select></label>
+      ${it.para!==""&&+it.para<4?`<label class="inteiro lw-check"><span><input type="checkbox" data-mc="est" ${it.est?"checked":""}> Em estágio (não muda o lugar)</span></label>`:""}
+      ${info}</div></div>`}).join("");
+  $("mcGerar").textContent=mcItens.length>1?`Gerar alteração (${mcItens.length} mudanças)`:"Gerar alteração"}
+function montarMudarCargo(){if(!$("mcLista"))return;
+  $("mcLista").onchange=ev=>{const card=ev.target.closest("[data-k]"),f=ev.target.dataset.mc;if(!card||!f)return;const it=mcItens[+card.dataset.k];
+    if(f==="est")it.est=ev.target.checked;else it[f]=ev.target.value;
+    if(f==="quem"){const m=M_FULL.find(x=>x.n===it.quem),r=m?cargoRank(m.c):9;it.para=r>=5&&r<=7?String(r-1):"";it.est=false}   // o passo comum: Camiseta → PP → Meio → Full
+    if(f==="para"&&+it.para>=4)it.est=false;$("mcAviso").textContent="";mcDesenhar()};
+  $("mcLista").onclick=ev=>{const b=ev.target.closest("[data-mcdel]");if(!b)return;mcItens.splice(+b.dataset.mcdel,1);mcDesenhar()};
+  $("mcMais").onclick=()=>{mcItens.push({quem:"",para:"",est:false});mcDesenhar();const c=$("mcLista").lastElementChild;if(c)c.scrollIntoView({block:"center",behavior:"smooth"})};
+  $("mcGerar").onclick=async()=>{const its=mcItens.filter(it=>it.quem||it.para!=="");
+    if(!its.length){alert("Escolha o integrante e para onde ele vai.");return}
+    if(its.some(it=>!it.quem||it.para==="")){alert("Em cada mudança, escolha o integrante e para onde ele vai (ou tire a mudança no ✕).");return}
+    const nomes=its.map(it=>it.quem);if(new Set(nomes).size!==nomes.length){alert("O mesmo irmão está em duas mudanças. Deixe só uma para cada.");return}
+    const ped=its.map(it=>{const m=M_FULL.find(x=>x.n===it.quem),c=cargoTexto(+it.para,it.est),i=+it.para;
+      return {m,c,d:{tipo:"integrante",acao:"cargo",apelido:it.quem,cargo:c,grau:i>=4?(CARGO_GRAU[i].length<=2?" ":"")+CARGO_GRAU[i]:"",apos:"",auto:true}}});
+    if(!confirm(`Confirmar ${ped.length>1?`as ${ped.length} mudanças`:"a mudança"}?\n\n${ped.map(x=>`• ${x.m.n}: ${cargoBase(x.m.c)} → ${x.c}`).join("\n")}\n\nO grau e o lugar na lista são acertados sozinhos. As marcações de presença e insights são mantidas.`))return;
+    let ok=0;
+    if(DADOS.nuvem){for(const x of ped){if(!(await nuvemEnviar(x.d,"",true)))break;ok++}
+      if(ok<ped.length){alert(`Enviei ${ok} de ${ped.length}. As que faltaram continuam na tela: tente de novo.`);mcItens=mcItens.filter(it=>!ped.slice(0,ok).some(x=>x.m.n===it.quem));if(!mcItens.length)mcItens=[{quem:"",para:"",est:false}];mcDesenhar();return}
+      alert(`✅ ${ped.length>1?`As ${ped.length} mudanças foram enviadas`:"Mudança enviada"} para a planilha.\n\nO painel é atualizado sozinho em uns 3 minutos (recarregue a página depois).`)}
+    else{for(const x of ped)if(await cadArquivo(x.d,`integrante_cargo_${cadSlug(x.m.n)}_${Date.now()}.json`))ok++}
+    $("mcAviso").innerHTML=`✅ ${esc(ped.map(x=>`${x.m.n} → ${x.c}`).join(" · "))}. ${DADOS.nuvem?"Em uns 3 minutos aparece no painel.":"Arquivo(s) gerado(s)."}`;
+    mcItens=[{quem:"",para:"",est:false}];mcDesenhar()};
+  mcDesenhar()}
+
 function montarCadastro(){if(!$("cadCampos"))return;
   const ord=cadOrdem();
   const opsApos='<option value="">Escolha…</option>'+ord.map(m=>`<option value="${esc(m.n)}">${esc(m.lg||"")} ${esc(m.n)} (${esc(m.c)})</option>`).join("");
-  $("cadApos").innerHTML=opsApos;
   {const hj=new Date(),hoje=`${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,"0")}-${String(hj.getDate()).padStart(2,"0")}`,fut=EV_TODOS.filter(e=>e.d>=hoje).sort((a,b)=>a.d<b.d?-1:1),s_=$("cadListaDe");
     if(s_){const ult=fut.length?fut[fut.length-1].d:"",v0=s_.value;
       s_.innerHTML=`<option value="tudo">Desde a entrada na divisão</option>`+fut.map(e=>`<option value="${e.d}">A partir de: ${e.d.slice(8,10)}/${e.d.slice(5,7)} · ${esc(e.e)}</option>`).join("")+
         (ult?`<option value="depois">Só do próximo evento que for criado (depois de ${ult.slice(8,10)}/${ult.slice(5,7)})</option>`:"")+`<option value="data">Outra data…</option>`;
-      if(v0)s_.value=v0;const mostra=()=>{$("cadListaDataL").hidden=s_.value!=="data"};s_.addEventListener("change",mostra);mostra()}}$("sitApos").innerHTML=opsApos;
+      if(v0)s_.value=v0;const mostra=()=>{$("cadListaDataL").hidden=s_.value!=="data"};s_.addEventListener("change",mostra);mostra()}}
+  cadAbas();montarMudarCargo();
   // dados do integrante
   if($("diQuem")){
     $("diQuem").innerHTML='<option value="">Escolha…</option>'+cadOrdem().map(m=>`<option value="${esc(m.n)}">${esc(m.n)} · ${esc(m.c||"")}</option>`).join("");
@@ -4392,28 +4462,21 @@ function montarCadastro(){if(!$("cadCampos"))return;
     $("diQuem").onchange=diMostrar;
     $("diCopiar").onclick=async()=>{try{await navigator.clipboard.writeText($("diTexto").textContent);$("diCopiar").textContent="✅ Copiado"}catch(e){alert("Não consegui copiar. Selecione o texto e copie.")}setTimeout(()=>$("diCopiar").textContent="📋 Copiar",1800)};
     $("diZap").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("diTexto").textContent),"_blank")}
-  // mudar cargo
-  if($("mcQuem")){
-    $("mcQuem").innerHTML='<option value="">Escolha…</option>'+cadOrdem().map(m=>`<option value="${esc(m.n)}">${esc(m.n)} · ${esc(m.c||"")}</option>`).join("");
-    $("mcApos").innerHTML='<option value="">(não muda de lugar)</option>'+cadOrdem().map(m=>`<option value="${esc(m.n)}">${esc(m.n)}</option>`).join("");
-    $("mcQuem").onchange=()=>{const m=M_FULL.find(x=>x.n===$("mcQuem").value);$("mcCargo").value=m?m.c||"":"";
-      const gr=m?String(m.lg||"").replace(/^\d+\.\s*/,"").trim():"";$("mcGrau").value=["VI","VIII","IX","X"].includes(gr)?gr:"";
-      $("mcAviso").textContent=""};
-    $("mcGerar").onclick=async()=>{const ap=$("mcQuem").value;if(!ap){alert("Escolha o integrante.");return}
-      const cargo=$("mcCargo").value.trim();if(!cargo){alert("Informe o novo cargo.");return}
-      const apos=$("mcApos").value;if(apos===ap){alert("Escolha outro irmão em \"Fica na lista depois de\".");return}
-      const g=$("mcGrau").value,d={tipo:"integrante",acao:"cargo",apelido:ap,cargo,grau:g?(g.length<=2?" ":"")+g:"",apos};
-      if(!confirm(`${ap} passa a ser ${cargo}${g?` (grau ${g})`:""}${apos?`, depois de ${apos} na lista`:""}?\n\nAs marcações de presença e insights dele são mantidas.`))return;
-      if(await cadArquivo(d,`integrante_cargo_${cadSlug(ap)}_${Date.now()}.json`))
-        $("mcAviso").innerHTML=DADOS.nuvem?`✅ Enviado para a planilha. Em uns 3 minutos ${esc(ap)} aparece com o cargo novo.`:`✅ Arquivo gerado.`}}
-  $("cadCargos").innerHTML=[...new Set(M_FULL.map(m=>m.c).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
+  $("cadCargo").innerHTML='<option value="">Escolha…</option>'+CARGO_NOME.map((n,i)=>{const c=cargoTexto(i,false);return `<option value="${esc(c)}">${esc(i<4?"👑 "+c:c)}</option>`}).join("");
+  // cargo: o grau sai sozinho (Full VIII, Meio IX, PP e Camiseta X); só no comando o grau é digitado. E mostra onde ele entra na lista.
+  window.cadLugarUI=()=>{const c=$("cadCargo").value,i=cargoRank(c),nivel=i>=4&&i<CARGO_ORD.length;$("cadGrauL").hidden=nivel;if(nivel)$("cadGrau").value=CARGO_GRAU[i];
+    const d={};$("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{d[el.dataset.cad]=el.value.trim()});
+    if(!c||!d.ap){$("cadLugar").textContent=c?"Preencha o apelido para ver onde ele entra na lista.":"";$("cadLugar").classList.remove("alerta");return}
+    const dt=cadDatas(d),r=cargoLugar(cargoAtivos(),d.ap,c,dt.mc,d.nasc);$("cadLugar").textContent=r.txt;$("cadLugar").classList.toggle("alerta",!!r.alerta)};
   $("cadGraus").innerHTML=[...new Set(M_FULL.map(m=>String(m.lg||"").replace(/^\d+\.\s*/,"").trim()).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
   const desenharSel=()=>{const l=cadLista();if(!l.length){l.push({id:Date.now(),d:{}});cadGuardar(l)}
     if(!cadAtual||!l.some(x=>x.id===cadAtual))cadAtual=l[l.length-1].id;
     $("cadSel").innerHTML=l.map(x=>`<option value="${x.id}">${esc(x.d.ap||"(sem apelido)")}${x.efetivado?" · efetivado em "+esc(x.efetivado):""}</option>`).join("");
     $("cadSel").value=String(cadAtual);const c=l.find(x=>x.id===cadAtual);
-    $("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{el.value=c.d[el.dataset.cad]||""});$("cadAviso").textContent=""};
+    {const v=c.d.cargo||"",sc=$("cadCargo");if(v&&![...sc.options].some(o=>o.value===v))sc.insertAdjacentHTML("beforeend",`<option value="${esc(v)}">${esc(v)}</option>`)}
+    $("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{el.value=c.d[el.dataset.cad]||""});$("cadAviso").textContent="";try{cadLugarUI()}catch(_){}};
   const salvarCampo=()=>{const l=cadLista(),c=l.find(x=>x.id===cadAtual);if(!c)return;
+    try{cadLugarUI()}catch(_){}
     $("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{c.d[el.dataset.cad]=el.value.trim()});cadGuardar(l);
     const op=$("cadSel").selectedOptions[0];if(op)op.textContent=(c.d.ap||"(sem apelido)")+(c.efetivado?" · efetivado em "+c.efetivado:"")};
   $("cadCampos").addEventListener("input",salvarCampo);$("cadCampos").addEventListener("change",salvarCampo);
@@ -4431,7 +4494,7 @@ function montarCadastro(){if(!$("cadCampos"))return;
       else if((/couro|jeans/.test(k)||/colete/.test(k))&&!/tamanho/.test(k)){const z=zNorm(v);if(/jeans|couro/.test(z))ach.colete=z.includes("jeans")?"JEANS":"COURO"}
       else if(/tamanho/.test(k)){const tm=v.toUpperCase().replace(/\s/g,"").match(/G[3-6]|GG|P|M|G/);if(tm)ach.tam=tm[0]}});
     $("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{if(ach[el.dataset.cad])el.value=ach[el.dataset.cad]});salvarCampo();
-    $("cadAviso").textContent=`Preenchi ${Object.keys(ach).length} campo(s) com a ficha. Complete Nº do sistema, cargo, grau e a posição na lista.`};
+    $("cadAviso").textContent=`Preenchi ${Object.keys(ach).length} campo(s) com a ficha. Complete o Nº do sistema e o cargo: o lugar na lista sai sozinho.`};
   // 🗓️ as datas da entrada: na divisão desde, entrada no MC e a partir de quando ele aparece nas listas
   window.cadDatas=d=>{const hj=new Date(),hoje=`${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,"0")}-${String(hj.getDate()).padStart(2,"0")}`,div=d.divDesde||hoje,tipo=d.tipoEnt||"novo";
     let lista=div;const v=d.listaDe||"tudo";
@@ -4439,11 +4502,11 @@ function montarCadastro(){if(!$("cadCampos"))return;
       lista=`${u.getFullYear()}-${String(u.getMonth()+1).padStart(2,"0")}-${String(u.getDate()).padStart(2,"0")}`}else if(/^\d{4}-/.test(v))lista=v;
     return {tipoEnt:tipo,div,mc:d.mcDesde||(tipo==="novo"?div:""),lista}};
   $("cadEfetivar").onclick=async()=>{salvarCampo();const l=cadLista(),c=l.find(x=>x.id===cadAtual);if(!c)return;const d=c.d;
-    const falta=[["ap","Apelido"],["num","Nº do sistema"],["cargo","Cargo"],["grau","Grau"],["apos","Entra na lista depois de"]].filter(([k])=>!d[k]).map(([,r])=>r);
+    const falta=[["ap","Apelido"],["num","Nº do sistema"],["cargo","Cargo"],["grau","Grau"]].filter(([k])=>!d[k]).map(([,r])=>r);
     if(falta.length){alert("Preencha: "+falta.join(", "));return}
     if(M_FULL.some(m=>zNorm(m.n)===zNorm(d.ap))||(DADOS.afastados||[]).some(a=>zNorm(a.n)===zNorm(d.ap))){alert(`Já existe um integrante com o apelido "${d.ap}".`);return}
     if(!confirm(DADOS.nuvem?`Efetivar a entrada de ${d.ap}? O painel envia para a planilha do Google (Dados Integrantes, Presenca, Insights e PGTO).`:`Efetivar a entrada de ${d.ap}? O painel gera o arquivo, e o GerarPainel inclui ele na planilha (Dados Integrantes, Presenca, Insights, Staff e PGTO).`))return;
-    const grau=d.grau.trim().toUpperCase(),dados={tipo:"integrante",acao:"novo",apelido:d.ap,apos:d.apos,
+    const grau=d.grau.trim().toUpperCase(),dados={tipo:"integrante",acao:"novo",apelido:d.ap,apos:"",auto:true,
       dados:{num:d.num,cargo:d.cargo,grau:(grau.length<=2?" ":"")+grau,tel:d.tel,nome:d.nome,nasc:d.nasc,colete:d.colete,tam:d.tam,email:d.email,...cadDatas(d)}};
     if(await cadArquivo(dados,`integrante_novo_${cadSlug(d.ap)}_${Date.now()}.json`)){c.efetivado=new Date().toLocaleDateString("pt-BR");cadGuardar(l);desenharSel();
       $("cadAviso").innerHTML=DADOS.nuvem?`✅ Enviado para a planilha. Em uns 3 minutos ${esc(d.ap)} aparece no painel. O cadastro continua guardado aqui até você apagar.`
@@ -4454,7 +4517,8 @@ function montarCadastro(){if(!$("cadCampos"))return;
   $("sitQuem").innerHTML='<option value="">Escolha…</option>'+cadOrdem().map(m=>`<option value="a|${esc(m.n)}">${esc(m.n)} · ativo</option>`).join("")
     +afast.map(a=>`<option value="f|${esc(a.n)}">${esc(a.n)} · afastado</option>`).join("");
   // as opções de "O que fazer" só são remontadas quando muda o integrante (antes voltava sempre para a 1ª)
-  const campos=()=>{const a=$("sitAcao").value;$("sitDesdeRot").hidden=a!=="afastar";$("sitAposRot").hidden=a!=="reativar";
+  const campos=()=>{const a=$("sitAcao").value,v=$("sitQuem").value,af=(DADOS.afastados||[]).find(x=>"f|"+x.n===v);$("sitDesdeRot").hidden=a!=="afastar";
+    $("sitLugar").textContent=a==="reativar"&&af?(r=>r.txt.replace(/^✅ /,"✅ Volta como "+cargoBase(af.c)+" · "))(cargoLugar(cargoAtivos(),af.n,af.c,af.ent,af.nasc)):"";
     if(a==="afastar"&&!$("sitDesde").value)$("sitDesde").value=new Date().toISOString().slice(0,10)};
   const acoes=()=>{const v=$("sitQuem").value,ativo=v.startsWith("a|");
     $("sitAcao").innerHTML=!v?"":ativo?'<option value="afastar">Afastar</option><option value="excluir">Excluir (apaga da planilha)</option>':'<option value="reativar">Reativar</option><option value="excluir">Excluir (apaga da planilha)</option>';
@@ -4463,8 +4527,8 @@ function montarCadastro(){if(!$("cadCampos"))return;
   $("sitGerar").onclick=async()=>{const v=$("sitQuem").value;if(!v){alert("Escolha o integrante.");return}
     const ap=v.slice(2),acao=$("sitAcao").value,d={tipo:"integrante",acao,apelido:ap};
     if(acao==="afastar"){if(!$("sitDesde").value){alert("Informe a data do pedido de afastamento.");return}d.desde=$("sitDesde").value}
-    if(acao==="reativar"){if(!$("sitApos").value){alert("Escolha depois de quem ele volta na lista.");return}d.apos=$("sitApos").value}
-    const txt={afastar:`Afastar ${ap} a partir de ${lwBR(d.desde||"")}? Ele sai das listas e dos pagamentos.`,excluir:`EXCLUIR ${ap} DEFINITIVAMENTE?\n\nTodos os dados dele serão apagados da planilha: linha na Dados Integrantes, colunas na Presenca, Insights e Staff (com o histórico de presenças) e linha na PGTO. A numeração dos irmãos abaixo dele sobe.\n\n${DADOS.nuvem?"Se precisar desfazer: na planilha do Google, Arquivo > Histórico de versões.":"O GerarPainel faz um backup da planilha antes (pasta Lancamentos\\backup)."}`,reativar:`Reativar ${ap}, voltando depois de ${d.apos}?`}[acao];
+    if(acao==="reativar"){d.apos="";d.auto=true}
+    const txt={afastar:`Afastar ${ap} a partir de ${lwBR(d.desde||"")}? Ele sai das listas e dos pagamentos.`,excluir:`EXCLUIR ${ap} DEFINITIVAMENTE?\n\nTodos os dados dele serão apagados da planilha: linha na Dados Integrantes, colunas na Presenca, Insights e Staff (com o histórico de presenças) e linha na PGTO. A numeração dos irmãos abaixo dele sobe.\n\n${DADOS.nuvem?"Se precisar desfazer: na planilha do Google, Arquivo > Histórico de versões.":"O GerarPainel faz um backup da planilha antes (pasta Lancamentos\\backup)."}`,reativar:`Reativar ${ap}? Ele volta para a lista no lugar certo do cargo dele (pela data de entrada no MC).`}[acao];
     if(!confirm(txt))return;
     if(await cadArquivo(d,`integrante_${acao}_${cadSlug(ap)}_${Date.now()}.json`))$("sitAviso").innerHTML=DADOS.nuvem?`✅ Enviado para a planilha. Em uns 3 minutos aparece no painel.`:`✅ Arquivo gerado. Rode o <b>GerarPainel</b> para aplicar na planilha.`}}
 const FC_CAMPOS=["Nome Da Tarjeta Do Colete","Nome Completo","Rg","Nascimento","Cep","Rua","Bairro","Cidade","Tel. com Whatssapp","Email",

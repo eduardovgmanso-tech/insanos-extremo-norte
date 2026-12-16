@@ -4651,6 +4651,8 @@ def main():
         if sx["s"] == "afastado":
             AFASTADOS.append(info_afastamento(sx["apelido"], sx["desde"]))
             AFASTADOS[-1].update({"c": sx.get("cargo", ""), "gr": str(sx.get("grau", "")).strip()})   # para a lista paralela do regional
+            _nas = (info.get(ap) or (None,) * 5)[4]
+            AFASTADOS[-1].update({"ent": entradas.get(ap, ""), "nasc": _nas.isoformat() if isinstance(_nas, datetime.date) else ""})   # para o lugar na lista ao reativar
             _v = vencimento(datetime.date.today().year, datetime.date.today().month)
             if f"{_v:%m/%Y}" in pago_fora.get(sx["apelido"].lower(), ""):
                 AFASTADOS[-1]["pg"] = True   # pagou a mensalidade deste mês por fora do app

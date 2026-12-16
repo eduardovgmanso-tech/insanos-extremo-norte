@@ -778,8 +778,11 @@ def _mudar_cargo(api, pid, d, aba, C, linhas, fim_tab, ult_col):
     # 1) Dados Integrantes: nova ordem das linhas
     rows = list(range(2, fim_tab + 1))
     lst = rows[:]
-    r_apos = linhas.get(_sa(apos)) if apos else None
-    if r_apos and r_apos != r and r_apos <= fim_tab:
+    topo = apos == "__topo__"
+    r_apos = linhas.get(_sa(apos)) if apos and not topo else None
+    if topo and r != 2:
+        lst = [r] + [x for x in rows if x != r]
+    elif r_apos and r_apos != r and r_apos <= fim_tab:
         lst = [x for x in rows if x != r]
         lst.insert(lst.index(r_apos) + 1, r)
     ult = _col(ult_col)
@@ -803,7 +806,7 @@ def _mudar_cargo(api, pid, d, aba, C, linhas, fim_tab, ult_col):
         gr.append((f"'{aba}'!{_col(C['grau'])}{r_novo}", grau))
     _gravar(api, pid, gr)
     membro_depois = {alvo: membro_antes[origem] for alvo, origem in zip(rows, lst)}
-    log.append(f"cargo: {cargo or 'mantido'}" + (f", grau {grau}" if grau else "") + (f"; agora fica depois de {apos}" if movidos else ""))
+    log.append(f"cargo: {cargo or 'mantido'}" + (f", grau {grau}" if grau else "") + ((f"; agora fica em primeiro" if topo else f"; agora fica depois de {apos}") if movidos else ""))
     # 2) PGTO: situação (C) e links (J, K) acompanham cada irmão
     pg = _aba_real(api, pid, "PGTO")
     if pg and movidos:
@@ -833,14 +836,14 @@ def _mudar_cargo(api, pid, d, aba, C, linhas, fim_tab, ult_col):
     for ae in _abas_eventos(api, pid):
         vv = _ler(api, pid, f"'{ae}'!A1:CZ60")
         cols, ult = _cols_integrantes(vv)
-        c_ap, c_apos = cols.get(_sa(ap)), cols.get(_sa(apos)) if apos else None
+        c_ap, c_apos = cols.get(_sa(ap)), (3 if topo else cols.get(_sa(apos))) if apos else None   # topo: "depois" da coluna 3 (a primeira de irmão é a 4)
         if not c_ap:
             continue
         fim = _linha_adesao(vv)
         ate = (fim - 1) if fim else 43
         if c_apos and c_apos not in (c_ap, c_ap - 1):
             ordem = [c for c in range(4, ult + 1) if c != c_ap]
-            ordem.insert(ordem.index(c_apos) + 1, c_ap)
+            ordem.insert(0 if topo else ordem.index(c_apos) + 1, c_ap)
             alvo_ini, alvo_fim = min(c_ap, c_apos + 1), max(c_ap, c_apos)
             ff = _ler_f(api, pid, f"'{ae}'!A1:{_col(ult)}{ate}") or []
             cel = lambda r, c: (list(ff[r - 1]) + [""] * (ult + 1))[c - 1] if r - 1 < len(ff) else ""
@@ -872,6 +875,68 @@ def _mudar_cargo(api, pid, d, aba, C, linhas, fim_tab, ult_col):
                     break
     return f"{ap}: " + "; ".join(log)
 
+# ---- ordem automática da lista: comando (Diretor, Sub Diretor, Social, ADM) e depois Full, Meio, PP e Camiseta;
+#      dentro de cada grupo, do mais antigo no MC para o mais novo (empate: o mais velho de idade). "(Estágio)" não muda o lugar.
+CARGO_ORDEM = ["diretor", "sub diretor", "social", "adm", "full", "meio", "pp", "camiseta"]
+
+def _rank_cargo(cargo):
+    c = re.sub(r"\(.*?\)", " ", _sa(cargo)).replace("-", " ")
+    c = re.sub(r"\s+", " ", c).strip()
+    for i, k in sorted(enumerate(CARGO_ORDEM), key=lambda x: -len(x[1])):   # "sub diretor" antes de "diretor"
+        if c.startswith(k) or re.search(rf"\b{k}\b", c):
+            return i
+    return len(CARGO_ORDEM)
+
+def _dia(v):
+    """Data da planilha (número de série ou texto dd/mm/aaaa ou aaaa-mm-dd) -> número do dia; sem data -> None."""
+    if v in (None, ""):
+        return None
+    if isinstance(v, (int, float)):
+        return (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(v))).toordinal()
+    t = str(v).strip()
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d/%m/%y"):
+        try:
+            return datetime.datetime.strptime(t[:10], fmt).date().toordinal()
+        except ValueError:
+            pass
+    return None
+
+def _apos_auto(api, pid, aba, C, fim_tab, ap, cargo, entrada=None, nasc=None):
+    """Depois de quem o irmão fica na lista, pela regra da ordem. Devolve o apelido, ou "__topo__" se ele fica em primeiro."""
+    v = _ler(api, pid, f"'{aba}'!A1:AN{max(fim_tab, 2)}")
+    cab = [_sa(x) for x in (v[0] if v else [])]
+    c_ent = next((i for i, x in enumerate(cab) if x.startswith("entrada")), None)
+    c_nas = (C.get("nasc") or 0) - 1
+    c_sit = (C.get("sit") or 0) - 1
+    cel = lambda row, i: (list(row) + [""] * 60)[i] if i is not None and i >= 0 else ""
+    INF = 10 ** 9
+    chave = lambda rk, en, na: (rk, en if en is not None else INF, na if na is not None else INF)
+    meu = None
+    for r in range(2, fim_tab + 1):
+        row = v[r - 1] if r - 1 < len(v) else []
+        a = str(cel(row, 1)).strip()
+        if not a:
+            continue
+        k = chave(_rank_cargo(cel(row, 2)), _dia(cel(row, c_ent)), _dia(cel(row, c_nas)))
+        if _sa(a) == _sa(ap):
+            meu = k
+            continue
+        if _sa(cel(row, c_sit)).startswith(("afast", "exclu")):
+            continue
+    eu = chave(_rank_cargo(cargo),
+               _dia(entrada) if entrada else (meu[1] if meu and meu[1] != INF else None),
+               _dia(nasc) if nasc else (meu[2] if meu and meu[2] != INF else None))
+    ante = None
+    for r in range(2, fim_tab + 1):
+        row = v[r - 1] if r - 1 < len(v) else []
+        a = str(cel(row, 1)).strip()
+        if not a or _sa(a) == _sa(ap) or _sa(cel(row, c_sit)).startswith(("afast", "exclu")):
+            continue
+        k = chave(_rank_cargo(cel(row, 2)), _dia(cel(row, c_ent)), _dia(cel(row, c_nas)))
+        if k <= eu and (ante is None or (k, r) >= ante[0]):
+            ante = ((k, r), a)
+    return ante[1] if ante else "__topo__"
+
 def aplicar_integrante(api, pid, d):
     ap, acao = str(d.get("apelido", "")).strip(), d.get("acao")
     if not ap or acao not in ("novo", "afastar", "reativar", "excluir", "cargo"):
@@ -880,6 +945,21 @@ def aplicar_integrante(api, pid, d):
     sid = _ids(api, pid)[aba]
     r = linhas.get(_sa(ap))
     log = []
+    if d.get("auto") and acao in ("novo", "reativar", "cargo"):   # o lugar na lista sai da regra da ordem (cargo e entrada no MC)
+        try:
+            dd_ = d.get("dados", {}) or {}
+            if acao == "novo":
+                cg = dd_.get("cargo", "")
+            elif acao == "cargo":
+                cg = d.get("cargo", "")
+            else:
+                cg = str(((_ler(api, pid, f"'{aba}'!C{r}:C{r}") or [[""]])[0] + [""])[0]) if r else ""
+            d["apos"] = _apos_auto(api, pid, aba, C, fim_tab, ap, cg, dd_.get("mc") if acao == "novo" else None, dd_.get("nasc") if acao == "novo" else None)
+            if d["apos"] == "__topo__" and acao != "cargo":   # novo/reativado no topo (só se fosse Diretor): fica logo depois do primeiro
+                d["apos"] = str(((_ler(api, pid, f"'{aba}'!B2:B2") or [[""]])[0] + [""])[0])
+        except Exception as e:
+            print(f"Aviso: não consegui calcular o lugar de {ap} na lista ({type(e).__name__}: {e}); ele fica onde estava.")
+            d["apos"] = ""
     if acao == "cargo":
         return _mudar_cargo(api, pid, d, aba, C, linhas, fim_tab, ult_col)
     if acao == "novo":
@@ -1645,7 +1725,7 @@ def enviar_aviso_insight(g, ins_novos):
                 print(f"Aviso: aviso do insight não enviado ({e}).")
     _json_gravar("lembretes_enviados.json", env)
     if n:
-        print(f"Aviso do insight enviado: {n} irmão(s).")
+        print(f"Notificação do insight enviada: {n} irmão(s).")
 
 def _fly_do_evento(g, d, nome):
     """O endereço do flyer do evento no site (se existir): vai grande no convite e nos lembretes (Android)."""
@@ -2202,7 +2282,7 @@ class _Coletor:
         self.base.write(s); self._buf += s
         while "\n" in self._buf:
             linha, self._buf = self._buf.split("\n", 1)
-            if linha.strip().startswith("Aviso"):
+            if linha.strip().startswith("Aviso:"):   # só os problemas de verdade ("Aviso: ...")
                 self.avisos.append(linha.strip())
     def flush(self):
         self.base.flush()
@@ -2544,7 +2624,7 @@ def main():
         if ENQ_NOVA:   # enquete nova do comando: todos os celulares cadastrados (a enquete já está no app)
             try:
                 g.notificar("📊 Enquete do comando", ENQ_NOVA[-1] + " Toque para votar.", "enquete", icone="notif-importante.png", todos=True)
-                print("Aviso da enquete nova enviado.")
+                print("Notificação da enquete nova enviada.")
             except Exception as e:
                 print(f"Aviso: enquete não avisada ({type(e).__name__}: {e}).")
             ENQ_NOVA.clear()
