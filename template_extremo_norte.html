@@ -3676,9 +3676,12 @@ const DIV_NOME="Extremo Norte",DIV_REG="SP3",SEP="------------------------------
 // ---- formato das listas do WhatsApp: separador de caveiras (cabe numa linha do celular) e número "01 ▸" (sem virar lista automática) ----
 const ZAP_SEP="—☠️——☠️——☠️——☠️—";
 function zapLarg(l){let w=0;for(const ch of l.replace(/[*_~`]/g,"")){const c=ch.codePointAt(0);w+=c>=0x1F000||(c>=0x2600&&c<=0x27BF)?2:c===0xFE0F||c===0x200D?0:1}return w}
+// "9. VIII.Edu" -> "09 ▸ VIII.Edu": o WhatsApp não transforma em lista numerada (que ele recua de jeito irregular)
+// e o espaço invisível depois do ponto impede que "VIII.Edu" vire link do site viii.edu
+function zapNumeros(l){const zw=String.fromCharCode(8203);l=String(l).replace(/^(\s*)(\d{1,2})\.\s+/,(s,e,n)=>`${e}${n.padStart(2,"0")} ▸ `);
+  return /^\s*\d{2} ▸ /.test(l)?l.replace(/([IVXLC]+)(\s*)\.(?=[A-Za-zÀ-ú])/,"$1$2."+zw):l}
 function zapFormatar(txt){const L=String(txt||"").split("\n"),sep=l=>/^\s*(?:[-–—_=═]|☠\uFE0F?){8,}\s*$/u.test(l);
-  const zw=String.fromCharCode(8203);   // espaço invisível depois do ponto: o WhatsApp não confunde "VIII.Edu" com o site viii.edu
-  const out=L.map(l=>l.replace(/^(\s*)(\d{1,2})\.\s+/,(s,e,n)=>`${e}${n.padStart(2,"0")} ▸ `)).map(l=>/^\s*\d{2} ▸ /.test(l)?l.replace(/([IVXLC]+)(\s*)\.(?=[A-Za-zÀ-ú])/,"$1$2."+zw):l);
+  const out=L.map(zapNumeros);
   const r=[];out.forEach((l,i)=>{if(!sep(l)){r.push(l);return}   // ☠️ separador sempre com uma linha em branco em cima e embaixo
     if(r.length&&r[r.length-1].trim()!=="")r.push("");r.push(ZAP_SEP);if(i<out.length-1&&String(out[i+1]).trim()!=="")r.push("")});
   return r.join("\n")}
@@ -3823,7 +3826,8 @@ function lwMapasPrevia(){const F=lw.f[lw.tipo]||{};(LW_MAPA_CAMPOS[lw.tipo]||[])
   if(lwMapaUlt[lw.tipo+k]===q&&el.dataset.pronto)return;lwMapaUlt[lw.tipo+k]=q;el.dataset.pronto="1";
   el.innerHTML=q?`<iframe src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ${esc(q)}"></iframe>
     <small>Confira se o ponto está certo antes de enviar. Este mapa aparece só aqui, não vai para o WhatsApp.</small>`:""})}
-function lwNome(m){const base=(m.lg||"")+"."+m.n;return grupoDe(m)==="Comando"?base+"-"+m.c:base}
+// grau com espaço sobrando na planilha (" X", "VI ") não muda o alinhamento
+function lwNome(m){const base=String(m.lg||"").replace(/\s+/g," ").trim()+"."+m.n;return grupoDe(m)==="Comando"?base+"-"+m.c:base}
 function lwMarcasCarregar(t){let v={};try{v=JSON.parse(localStorage.getItem("lw_m_"+t)||"{}")}catch(e){}return v}
 function lwMarcasGuardar(){try{localStorage.setItem("lw_m_"+lw.tipo,JSON.stringify(lw.marca));localStorage.setItem("lw_j_"+lw.tipo,JSON.stringify(lw.just||{}))}catch(e){}}
 function lwJustCarregar(t){let v={};try{v=JSON.parse(localStorage.getItem("lw_j_"+t)||"{}")}catch(e){}return v}
@@ -4300,7 +4304,7 @@ function lwTexto(){const T=LW_TIPOS[lw.tipo],f={...lw.f[lw.tipo]};if(f.data)f.da
   const dEv2=lwDataEv(),ord=[...M].filter(m=>naLista(m,dEv2)).sort((a,b)=>a.o-b.o),blocos=blocosPorGrau(ord);
   const nm=T.corrido?lwNomeCurto:lwNome;
   const nomes=blocos.map(b=>b.map(m=>{const mk=lw.marca[m.n],j=mk==="❌"?lwJustTexto(m.n):mk===LW_ST?lwStaffObs(m.n):"";return nm(m)+(mk?" "+mk:"")+(j?" ("+j+")":"")}).join("\n")).join(ENTRE_GRAUS);
-  const txt=lwLegendaStaff(cab.join("\n"))+"\n\n"+nomes+lwAssinatura(f)+lwAdesao(f);return T.cru?txt:zapFormatar(txt)}
+  const txt=lwLegendaStaff(cab.join("\n"))+"\n\n"+(T.cru?nomes.split("\n").map(zapNumeros).join("\n"):nomes)+lwAssinatura(f)+lwAdesao(f);return T.cru?txt:zapFormatar(txt)}   // original: o cabeçalho colado fica como veio, só os nomes no formato "01 ▸"
 // lista completa = ninguém sem resposta e todo ❌ justificado
 function lwCompleta(){return M.every(m=>{const v=lw.marca[m.n]||"";return lwVai(v)||(v==="❌"&&!!lwJustTexto(m.n))})}
 function lwPctAdesao(){const t=M.length;return t?Math.round(M.filter(m=>lwVai(lw.marca[m.n])).length*100/t):0}
