@@ -939,7 +939,7 @@ def _apos_auto(api, pid, aba, C, fim_tab, ap, cargo, entrada=None, nasc=None):
 
 def aplicar_integrante(api, pid, d):
     ap, acao = str(d.get("apelido", "")).strip(), d.get("acao")
-    if not ap or acao not in ("novo", "afastar", "reativar", "excluir", "cargo"):
+    if not ap or acao not in ("novo", "afastar", "reativar", "excluir", "cargo", "dados"):
         return "pedido incompleto"
     aba, C, linhas, fim_tab, ult_col = _di_mapa(api, pid)
     sid = _ids(api, pid)[aba]
@@ -993,6 +993,30 @@ def aplicar_integrante(api, pid, d):
         return f"{ap}: novo integrante na linha {r} da Dados Integrantes; " + "; ".join(log)
     if r is None:
         return f"{ap} não está na Dados Integrantes (nada feito)"
+    if acao == "dados":   # 📝 completar dados que faltavam (Nº do sistema, nome, nascimento...): só essas células, sem mexer na ordem
+        dd = d.get("dados", {}) or {}
+        gr, feitos = [], []
+        rot = {"num": "Nº do sistema", "nome": "nome completo", "nasc": "nascimento", "tel": "telefone", "email": "e-mail", "colete": "colete", "tam": "tamanho"}
+        for k in rot:
+            v = str(dd.get(k) or "").strip()
+            if not v or not C.get(k):
+                continue
+            if k == "nasc":
+                try:
+                    v = datetime.datetime.strptime(v[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+                except ValueError:
+                    continue
+            elif k == "tel":
+                v = "".join(ch for ch in v if ch.isdigit())
+            elif k == "email":
+                v = v.lower()
+            elif k in ("colete", "tam"):
+                v = v.upper()
+            gr.append((f"'{aba}'!{_col(C[k])}{r}", v)); feitos.append(rot[k])
+        if not gr:
+            return f"{ap}: nenhum dado para completar (nada feito)"
+        _gravar(api, pid, gr)
+        return f"{ap}: dados completados ({', '.join(feitos)})"
     if acao == "afastar":
         gr = [(f"'{aba}'!{_col(C['sit'])}{r}", "Afastado")]
         if C.get("desde") and d.get("desde"):
@@ -2078,7 +2102,7 @@ def _resumo_item(d):
         if tp == "integrante":
             if d.get("acao") == "cargo":
                 return f"Cadastro: {d.get('apelido', '')} agora é {d.get('cargo', '')}"
-            return f"Cadastro: {({'novo': 'novo integrante', 'afastar': 'afastado', 'reativar': 'reativado', 'excluir': 'excluído'}).get(d.get('acao'), d.get('acao'))} {d.get('apelido', '')}"
+            return f"Cadastro: {({'novo': 'novo integrante', 'afastar': 'afastado', 'reativar': 'reativado', 'excluir': 'excluído', 'dados': 'dados completados de'}).get(d.get('acao'), d.get('acao'))} {d.get('apelido', '')}"
     except Exception:
         pass
     return str(tp or "alteração")

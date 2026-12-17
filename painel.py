@@ -4389,6 +4389,7 @@ def main():
     # Dados Integrantes: apelido -> (número, cargo, ordem da hierarquia)
     info = {}
     extra_colete = {}
+    pendentes_di = {}
     for n_linha, r_full in enumerate(wb["Dados Integrantes"].iter_rows(min_row=2, max_col=60, values_only=True), start=2):
         r = r_full[:14]
         apelido = texto(r[1])
@@ -4441,6 +4442,12 @@ def main():
             if col_email is not None:
                 emails[apelido.lower()] = texto(r_full[col_email] if col_email < len(r_full) else "").lower()
             # dados para a Solicitação kit/colete (vão SÓ para o ADM do computador, nunca para o link)
+            # 📝 dados que faltam na planilha (só a lista dos campos vazios, nunca os valores): aparecem em Cadastro › Alteração › Completar dados
+            _em = texto(r_full[col_email] if col_email is not None and col_email < len(r_full) else "")
+            _pd = [k for k, v_ in (("num", r[0]), ("nome", r[7]), ("nasc", r[9]), ("tel", r[6]), ("email", _em),
+                                   ("colete", r[12] if len(r) > 12 else None), ("tam", r[13] if len(r) > 13 else None)) if v_ is None or str(v_).strip() in ("", "-")]
+            if _pd:
+                pendentes_di[apelido.lower()] = _pd
             extra_colete[apelido.lower()] = {"nc": texto(r[7]), 
                                              "col": texto(r[12] if len(r) > 12 else "").upper(),
                                              "tamc": texto(r[13] if len(r) > 13 else "").upper()}
@@ -4591,7 +4598,7 @@ def main():
             avisos.append(nome)
         m = {"n": nome, "c": cargo or texto(lin_cargos[c]), "num": num, "o": ordem, "tel": tel, "lg": lg,
              "x": extra_colete.get(nome.lower(), {}), "ent": entradas.get(nome.lower(), ""),
-             **({"ls": listas_de[nome.lower()]} if nome.lower() in listas_de else {}), **({"dv": divs[nome.lower()]} if nome.lower() in divs else {})}
+             **({"ls": listas_de[nome.lower()]} if nome.lower() in listas_de else {}), **({"dv": divs[nome.lower()]} if nome.lower() in divs else {}), **({"pd": pendentes_di[nome.lower()]} if nome.lower() in pendentes_di else {})}
         if nasc:  # nascimento (coluna "Nascimento") e idade calculada na data de hoje
             hoje = datetime.date.today()
             m["nasc"] = nasc.isoformat()
@@ -4750,7 +4757,7 @@ def main():
                 f.write(pagina)
         return pagina
 
-    sem_tel = [{k: v for k, v in m.items() if k not in ("tel", "x")} for m in membros]
+    sem_tel = [{k: v for k, v in m.items() if k not in ("tel", "x", "pd")} for m in membros]
     # 1) geral (para compartilhar) e 2) ADM (com telefones)
     print("Protegendo o painel geral e o ADM com senha...")
     extras = ["".join(ch for ch in x if ch.isdigit()) for x in SENHAS_GERAL]

@@ -555,7 +555,7 @@ body.adm[data-view="kit"] .v-painel{display:none!important}
 body.adm[data-view="kit"] .periodo{display:none}
 #kcZap[aria-disabled=true]{opacity:.45;pointer-events:none}
 #kcPrev{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;background:rgba(0,0,0,.4);border:1px solid var(--linha);border-radius:10px;padding:14px;max-height:70vh;overflow:auto;margin:0}
-body.adm #fichaView{display:none} #fichaView [data-cadab]:not(.cab-on){display:none!important} #fichaView [hidden]{display:none!important} .cad-abas{display:flex!important;width:100%;margin:0 0 14px} .cad-abas button{flex:1;padding:10px 4px} .cad-abas button[aria-selected="true"]{background:#E9B949;color:#111} .cad-tit{margin:0 0 8px} .cad-sub{font-size:17px} .cad-lugar{color:#7fd18b} .cad-lugar.alerta{color:#E9B949} .mc-card{border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0 0 10px;background:rgba(0,0,0,.35)} .mc-card .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .mc-card .mc-top b{color:#E9B949}
+body.adm #fichaView{display:none} #fichaView [data-cadab]:not(.cab-on){display:none!important} #fichaView [hidden]{display:none!important} .cad-abas{display:flex!important;width:100%;margin:0 0 14px} .cad-abas button{flex:1;padding:10px 4px} .cad-abas button[aria-selected="true"]{background:#E9B949;color:#111} .cad-tit{margin:0 0 8px} .cad-sub{font-size:17px} .cad-lugar{color:#7fd18b} .cp-pend{border:1px solid #E9B949;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(233,185,73,.08)} .cp-pend b{color:#E9B949} .cp-pend.ok{border-color:#3f9a54;background:rgba(63,154,84,.08)} .cp-pend.ok b{color:#7fd18b} .cad-lugar.alerta{color:#E9B949} .mc-card{border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0 0 10px;background:rgba(0,0,0,.35)} .mc-card .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .mc-card .mc-top b{color:#E9B949}
 body.adm[data-view="ficha"] #fichaView{display:block}
 body.adm[data-view="ficha"] .v-painel{display:none!important}
 body.adm[data-view="ficha"] .periodo{display:none}
@@ -1134,13 +1134,13 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
         <button type="button" class="btn" id="cadLerFicha" style="margin-top:8px">Preencher com a ficha</button></details>
       <div class="lw-campos" id="cadCampos">
         <label>Apelido (nome da tarjeta) *<input type="text" data-cad="ap"></label>
-        <label>Nº do sistema *<input type="text" data-cad="num" inputmode="numeric"></label>
+        <label>Nº do sistema<input type="text" data-cad="num" inputmode="numeric" placeholder="Pode deixar para depois"></label>
         <label>Cargo/função *<select data-cad="cargo" id="cadCargo"></select></label>
         <label id="cadGrauL">Grau *<input type="text" data-cad="grau" id="cadGrau" list="cadGraus" placeholder="Ex.: VI"></label>
         <p class="nota inteiro cad-lugar" id="cadLugar" style="margin:0"></p>
         <label>Tipo de entrada<select data-cad="tipoEnt" id="cadTipoEnt"><option value="novo">🆕 Novo integrante</option><option value="transf">🔁 Transferência (de outra divisão)</option></select></label>
         <label>Na divisão desde<input type="date" data-cad="divDesde" id="cadDivDesde"></label>
-        <label>Entrada no MC<input type="date" data-cad="mcDesde" id="cadMcDesde"><small class="nota" style="font-weight:400">Na transferência, a data em que ele entrou no Insanos (conta para os Pins e para o lugar na lista). No novo integrante, pode deixar em branco: vale a data de entrada na divisão.</small></label>
+        <label>Entrada no MC *<input type="date" data-cad="mcDesde" id="cadMcDesde"><small class="nota" style="font-weight:400">A data em que ele entrou no Insanos: define o lugar dele na lista (e conta para os Pins).</small></label>
         <label class="inteiro">Aparece nas listas a partir de<select data-cad="listaDe" id="cadListaDe"></select><small class="nota" style="font-weight:400">Antes disso, ele não aparece na Lista, no Lançar e na Presença, não conta na porcentagem e não recebe convites.</small></label>
         <label id="cadListaDataL" hidden>Data<input type="date" data-cad="listaData" id="cadListaData"></label>
         <label class="inteiro">Nome completo<input type="text" data-cad="nome"></label>
@@ -1151,10 +1151,21 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
         <label>Tamanho<select data-cad="tam"><option value=""></option><option>P</option><option>M</option><option>G</option><option>GG</option><option>G3</option><option>G4</option><option>G5</option><option>G6</option></select></label>
       </div>
       <datalist id="cadCargos"></datalist><datalist id="cadGraus"></datalist>
+      <p class="nota" id="cadFalta" style="margin:10px 0 0;color:#E9B949" hidden></p>
       <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn zap" id="cadEfetivar">✅ Efetivar entrada</button></div>
       <p class="nota" id="cadAviso"></p>
     </div>
         <div class="cad-bloco" data-cadab="alt">
+      <h2 class="cad-sub">📝 Completar dados</h2>
+      <div id="cpPend" class="cp-pend"></div>
+      <div id="cpForm">
+        <div class="lw-campos"><label class="inteiro">Integrante<select id="cpQuem"></select></label><div class="inteiro lw-campos" id="cpCampos" style="padding:0"></div></div>
+        <p class="nota" style="margin:8px 0 0">Aparecem só os campos que estão vazios na planilha. A ordem, as marcações e os pagamentos não mudam.</p>
+        <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn zap" id="cpSalvar">Salvar dados</button></div>
+        <p class="nota" id="cpAviso"></p>
+      </div>
+    </div>
+    <div class="cad-bloco" data-cadab="alt">
       <h2 class="cad-sub">👥 Afastar, reativar ou excluir</h2>
       <div class="lw-campos" id="sitCampos">
         <label>Integrante<select id="sitQuem"></select></label>
@@ -4413,8 +4424,29 @@ const cargoAtivos=()=>M_FULL.map(m=>({n:m.n,c:m.c,ent:m.ent||"",nasc:m.nasc||""}
 function cargoOpcoes(sel){return '<option value="">Escolha…</option>'+CARGO_NOME.map((n,i)=>`<option value="${i}" ${String(sel)===String(i)?"selected":""}>${i<4?"👑 "+n:`${n} (Grau ${CARGO_GRAU[i]})`}</option>`).join("")}
 function cadAbas(){const b=$("cadAbas");if(!b)return;let a="novo";try{a=localStorage.getItem("cad_aba")||"novo"}catch(_){}
   const mostra=x=>{b.querySelectorAll("[data-cab]").forEach(t=>t.setAttribute("aria-selected",t.dataset.cab===x));
-    document.querySelectorAll("#fichaView [data-cadab]").forEach(el=>el.classList.toggle("cab-on",el.dataset.cadab===x));try{localStorage.setItem("cad_aba",x)}catch(_){}};
+    document.querySelectorAll("#fichaView [data-cadab]").forEach(el=>el.classList.toggle("cab-on",el.dataset.cadab===x));try{localStorage.setItem("cad_aba",x)}catch(_){}if(x==="alt"&&typeof montarCompletar==="function")try{montarCompletar()}catch(_){}};
   b.onclick=ev=>{const t=ev.target.closest("[data-cab]");if(t){mostra(t.dataset.cab);window.scrollTo({top:0})}};mostra(a)}
+// 📝 dados que podem ficar para depois (Nº do sistema, nome completo...) e o "Completar dados" da aba Alteração
+const CP_CAMPOS={num:["Nº do sistema","text"],nome:["Nome completo","text"],nasc:["Nascimento","date"],tel:["Telefone (WhatsApp)","tel"],email:["E-mail","email"],colete:["Colete","sel",["COURO","JEANS"]],tam:["Tamanho do colete","sel",["P","M","G","GG","G3","G4","G5","G6"]]};
+const cpNomes=ks=>ks.map(k=>(CP_CAMPOS[k]||[k])[0].replace(/ \(.*\)$/,"").replace(/^Tamanho do colete$/,"tamanho").replace(/^(?!Nº)\S/,c=>c.toLowerCase())).join(", ");
+function montarCompletar(){if(!$("cpPend"))return;const pend=cadOrdem().filter(m=>(m.pd||[]).length);
+  $("cpPend").classList.toggle("ok",!pend.length);
+  $("cpPend").innerHTML=pend.length?`<b>⚠️ Irmãos com dados pendentes (${pend.length})</b><div class="nota" style="margin-top:6px">${pend.map(m=>`• <b style="color:inherit">${esc(m.n)}</b>: ${esc(cpNomes(m.pd))}`).join("<br>")}</div>`:"<b>✅ Nenhum irmão com dados pendentes.</b>";
+  $("cpForm").hidden=!pend.length;if(!pend.length)return;const v0=$("cpQuem").value;
+  $("cpQuem").innerHTML='<option value="">Escolha…</option>'+pend.map(m=>`<option value="${esc(m.n)}" ${m.n===v0?"selected":""}>${esc(m.n)} · ${esc(m.c||"")}</option>`).join("");
+  const campos=()=>{const m=M_FULL.find(x=>x.n===$("cpQuem").value);
+    $("cpCampos").innerHTML=m?(m.pd||[]).filter(k=>CP_CAMPOS[k]).map(k=>{const [r,t,ops]=CP_CAMPOS[k];
+      return t==="sel"?`<label>${r}<select data-cp="${k}"><option value=""></option>${ops.map(o=>`<option>${o}</option>`).join("")}</select></label>`
+        :`<label class="${k==="nome"||k==="email"?"inteiro":""}">${r}<input type="${t}" data-cp="${k}" ${k==="num"?'inputmode="numeric"':""}></label>`}).join(""):"";$("cpAviso").textContent=""};
+  $("cpQuem").onchange=campos;campos();
+  $("cpSalvar").onclick=async()=>{const ap=$("cpQuem").value;if(!ap){alert("Escolha o integrante.");return}
+    const dd={};$("cpCampos").querySelectorAll("[data-cp]").forEach(el=>{const v=el.value.trim();if(v)dd[el.dataset.cp]=v});
+    if(!Object.keys(dd).length){alert("Preencha pelo menos um campo.");return}
+    if(dd.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dd.email)){alert("O e-mail parece incompleto.");return}
+    if(!confirm(`Gravar na planilha os dados de ${ap}?\n\n${Object.keys(dd).map(k=>"• "+CP_CAMPOS[k][0]).join("\n")}`))return;
+    if(await cadArquivo({tipo:"integrante",acao:"dados",apelido:ap,dados:dd},`integrante_dados_${cadSlug(ap)}_${Date.now()}.json`)){
+      const m=M_FULL.find(x=>x.n===ap);if(m)m.pd=(m.pd||[]).filter(k=>!dd[k]);montarCompletar();
+      $("cpAviso").innerHTML=`✅ Dados de ${esc(ap)} enviados. ${DADOS.nuvem?"Em uns 3 minutos estão na planilha.":""}`}}}
 // 🔁 mudar cargo: várias mudanças de uma vez (cada cartão = um irmão)
 let mcItens=[{quem:"",para:"",est:false}];
 function mcDesenhar(){const L=$("mcLista");if(!L)return;const sim=cargoAtivos(),ord=cadOrdem();
@@ -4458,7 +4490,7 @@ function montarCadastro(){if(!$("cadCampos"))return;
       s_.innerHTML=`<option value="tudo">Desde a entrada na divisão</option>`+fut.map(e=>`<option value="${e.d}">A partir de: ${e.d.slice(8,10)}/${e.d.slice(5,7)} · ${esc(e.e)}</option>`).join("")+
         (ult?`<option value="depois">Só do próximo evento que for criado (depois de ${ult.slice(8,10)}/${ult.slice(5,7)})</option>`:"")+`<option value="data">Outra data…</option>`;
       if(v0)s_.value=v0;const mostra=()=>{$("cadListaDataL").hidden=s_.value!=="data"};s_.addEventListener("change",mostra);mostra()}}
-  cadAbas();montarMudarCargo();
+  cadAbas();montarMudarCargo();montarCompletar();
   // dados do integrante
   if($("diQuem")){
     $("diQuem").innerHTML='<option value="">Escolha…</option>'+cadOrdem().map(m=>`<option value="${esc(m.n)}">${esc(m.n)} · ${esc(m.c||"")}</option>`).join("");
@@ -4470,6 +4502,8 @@ function montarCadastro(){if(!$("cadCampos"))return;
   // cargo: o grau sai sozinho (Full VIII, Meio IX, PP e Camiseta X); só no comando o grau é digitado. E mostra onde ele entra na lista.
   window.cadLugarUI=()=>{const c=$("cadCargo").value,i=cargoRank(c),nivel=i>=4&&i<CARGO_ORD.length;$("cadGrauL").hidden=nivel;if(nivel)$("cadGrau").value=CARGO_GRAU[i];
     const d={};$("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{d[el.dataset.cad]=el.value.trim()});
+    {const fl=["num","nome","nasc","tel","email","colete","tam"].filter(k=>!d[k]);$("cadFalta").hidden=!(d.ap&&fl.length);
+      $("cadFalta").textContent=`⚠️ Faltam: ${cpNomes(fl)}. Dá para efetivar assim e completar depois em ✏️ Alteração › 📝 Completar dados.`}
     if(!c||!d.ap){$("cadLugar").textContent=c?"Preencha o apelido para ver onde ele entra na lista.":"";$("cadLugar").classList.remove("alerta");return}
     const dt=cadDatas(d),r=cargoLugar(cargoAtivos(),d.ap,c,dt.mc,d.nasc);$("cadLugar").textContent=r.txt;$("cadLugar").classList.toggle("alerta",!!r.alerta)};
   $("cadGraus").innerHTML=[...new Set(M_FULL.map(m=>String(m.lg||"").replace(/^\d+\.\s*/,"").trim()).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
@@ -4498,7 +4532,7 @@ function montarCadastro(){if(!$("cadCampos"))return;
       else if((/couro|jeans/.test(k)||/colete/.test(k))&&!/tamanho/.test(k)){const z=zNorm(v);if(/jeans|couro/.test(z))ach.colete=z.includes("jeans")?"JEANS":"COURO"}
       else if(/tamanho/.test(k)){const tm=v.toUpperCase().replace(/\s/g,"").match(/G[3-6]|GG|P|M|G/);if(tm)ach.tam=tm[0]}});
     $("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{if(ach[el.dataset.cad])el.value=ach[el.dataset.cad]});salvarCampo();
-    $("cadAviso").textContent=`Preenchi ${Object.keys(ach).length} campo(s) com a ficha. Complete o Nº do sistema e o cargo: o lugar na lista sai sozinho.`};
+    $("cadAviso").textContent=`Preenchi ${Object.keys(ach).length} campo(s) com a ficha. Complete o cargo e a entrada no MC: o lugar na lista sai sozinho.`};
   // 🗓️ as datas da entrada: na divisão desde, entrada no MC e a partir de quando ele aparece nas listas
   window.cadDatas=d=>{const hj=new Date(),hoje=`${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,"0")}-${String(hj.getDate()).padStart(2,"0")}`,div=d.divDesde||hoje,tipo=d.tipoEnt||"novo";
     let lista=div;const v=d.listaDe||"tudo";
@@ -4506,10 +4540,11 @@ function montarCadastro(){if(!$("cadCampos"))return;
       lista=`${u.getFullYear()}-${String(u.getMonth()+1).padStart(2,"0")}-${String(u.getDate()).padStart(2,"0")}`}else if(/^\d{4}-/.test(v))lista=v;
     return {tipoEnt:tipo,div,mc:d.mcDesde||(tipo==="novo"?div:""),lista}};
   $("cadEfetivar").onclick=async()=>{salvarCampo();const l=cadLista(),c=l.find(x=>x.id===cadAtual);if(!c)return;const d=c.d;
-    const falta=[["ap","Apelido"],["num","Nº do sistema"],["cargo","Cargo"],["grau","Grau"]].filter(([k])=>!d[k]).map(([,r])=>r);
+    const falta=[["ap","Apelido"],["cargo","Cargo"],["grau","Grau"],["mcDesde","Entrada no MC"]].filter(([k])=>!d[k]).map(([,r])=>r);
     if(falta.length){alert("Preencha: "+falta.join(", "));return}
     if(M_FULL.some(m=>zNorm(m.n)===zNorm(d.ap))||(DADOS.afastados||[]).some(a=>zNorm(a.n)===zNorm(d.ap))){alert(`Já existe um integrante com o apelido "${d.ap}".`);return}
-    if(!confirm(DADOS.nuvem?`Efetivar a entrada de ${d.ap}? O painel envia para a planilha do Google (Dados Integrantes, Presenca, Insights e PGTO).`:`Efetivar a entrada de ${d.ap}? O painel gera o arquivo, e o GerarPainel inclui ele na planilha (Dados Integrantes, Presenca, Insights, Staff e PGTO).`))return;
+    const pend=["num","nome","nasc","tel","email","colete","tam"].filter(k=>!d[k]),pendTx=pend.length?`\n\n⚠️ Faltam: ${cpNomes(pend)}. Você completa depois em Alteração › Completar dados.`:"";
+    if(!confirm((DADOS.nuvem?`Efetivar a entrada de ${d.ap}? O painel envia para a planilha do Google (Dados Integrantes, Presenca, Insights e PGTO).`:`Efetivar a entrada de ${d.ap}? O painel gera o arquivo, e o GerarPainel inclui ele na planilha (Dados Integrantes, Presenca, Insights, Staff e PGTO).`)+pendTx))return;
     const grau=d.grau.trim().toUpperCase(),dados={tipo:"integrante",acao:"novo",apelido:d.ap,apos:"",auto:true,
       dados:{num:d.num,cargo:d.cargo,grau:(grau.length<=2?" ":"")+grau,tel:d.tel,nome:d.nome,nasc:d.nasc,colete:d.colete,tam:d.tam,email:d.email,...cadDatas(d)}};
     if(await cadArquivo(dados,`integrante_novo_${cadSlug(d.ap)}_${Date.now()}.json`)){c.efetivado=new Date().toLocaleDateString("pt-BR");cadGuardar(l);desenharSel();
