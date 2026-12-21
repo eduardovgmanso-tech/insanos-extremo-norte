@@ -3262,6 +3262,57 @@ function pagRegionalTexto(mencao){const c=window.PAG_CONT||{pago:0,aguard:0,aber
   const div=`${DIV_NOME} - ${DIV_REG}`;
   return `Situação Mensalidades\n${mes}\n${div}\n\nIntegrantes - ${ativos+af}\nAtivos - ${ativos}\nAfastados - ${af}\nPagos - ${pagos}\nEm Compensação - ${c.aguard}\nNão Pagos - ${c.aberto}`+
     (mencao?`\n\n${mencao}`:"")+(adm?`\n\n${adm.n} - ${adm.c}\n${div}`:`\n\n${div}`)}
+// 📗 a mesma situação em Excel (.xlsx feito aqui mesmo, sem internet): aba "Irmãos" (cada um com o status) e aba "Resumo" (a mensagem do zap)
+function xlsxCriar(abas){const enc=new TextEncoder(),X=t=>String(t??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+  const col=i=>{let s="";i++;while(i){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+  const folha=a=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`+
+    (a.congela?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${a.congela}" topLeftCell="A${a.congela+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:"")+
+    `<cols>${a.larg.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`+
+    a.linhas.map((L,r)=>`<row r="${r+1}">${L.map((c,k)=>{if(c==null||c==="")return "";const o=typeof c==="object"?c:{v:c},ref=col(k)+(r+1),st=o.s?` s="${o.s}"`:"";
+      return typeof o.v==="number"?`<c r="${ref}"${st}><v>${o.v}</v></c>`:`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${X(o.v)}</t></is></c>`}).join("")}</row>`).join("")+
+    `</sheetData>${a.filtro?`<autoFilter ref="${a.filtro}"/>`:""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;   // impressão: cabe na largura de uma folha A4
+  const est=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1714"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFD9F2DF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8D7D7"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="5" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const F={"[Content_Types].xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${abas.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
+    "_rels/.rels":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${abas.map((a,i)=>`<sheet name="${X(a.nome)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${abas.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${abas.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml":est};
+  abas.forEach((a,i)=>F[`xl/worksheets/sheet${i+1}.xml`]=folha(a));
+  // zip simples (sem compressão), com CRC32
+  const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+  const partes=[],cent=[];let off=0;const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  for(const [nome,txt] of Object.entries(F)){const nb=enc.encode(nome),b=enc.encode(txt),c=crc(b);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);
+    h.setUint32(14,c,true);h.setUint32(18,b.length,true);h.setUint32(22,b.length,true);h.setUint16(26,nb.length,true);h.setUint16(28,0,true);
+    partes.push(new Uint8Array(h.buffer),nb,b);
+    const z=new DataView(new ArrayBuffer(46));z.setUint32(0,0x02014b50,true);z.setUint16(4,20,true);z.setUint16(6,20,true);z.setUint16(8,0x0800,true);z.setUint16(10,0,true);z.setUint16(12,dt,true);z.setUint16(14,dd,true);
+    z.setUint32(16,c,true);z.setUint32(20,b.length,true);z.setUint32(24,b.length,true);z.setUint16(28,nb.length,true);z.setUint32(42,off,true);
+    cent.push(new Uint8Array(z.buffer),nb);off+=30+nb.length+b.length}
+  const tamC=cent.reduce((a,x)=>a+x.length,0),fim=new DataView(new ArrayBuffer(22));fim.setUint32(0,0x06054b50,true);fim.setUint16(8,Object.keys(F).length,true);fim.setUint16(10,Object.keys(F).length,true);
+  fim.setUint32(12,tamC,true);fim.setUint32(16,off,true);
+  return new Blob([...partes,...cent,new Uint8Array(fim.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
+async function pagRegionalXlsx(mencao){try{if(!window.PAG_CLS)montarPagamentos()}catch(_){}
+  const cls=window.PAG_CLS||(()=>"aberto"),ROT={pago:["Pago",3],aguard:["Em compensação",4],aberto:["Não pago",5]};
+  const v=(DADOS.pag||{}).venc,MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],mes=v?MES[+String(v).slice(5,7)-1]:MES[new Date().getMonth()],ano=v?String(v).slice(0,4):String(new Date().getFullYear());
+  const grau=m=>String(m.lg||"").replace(/^\s*\d+\.\s*/,"").replace(/\s+/g," ").trim();
+  const ord=[...M].sort((a,b)=>a.o-b.o),afs=DADOS.afastados||[];
+  const L=[[{v:"Nº",s:1},{v:"Grau",s:1},{v:"Apelido",s:1},{v:"Cargo",s:1},{v:"Nº do sistema",s:1},{v:"Status",s:1},{v:"Detalhe",s:1}]];
+  ord.forEach((m,k)=>{const c=cls(m.n),[r,st]=ROT[c],det=pagAdesao(m.n)?"Adesão (novo integrante)":String(pagStatus(m.n)||"").trim();
+    L.push([k+1,grau(m),m.n,cargoBase(m.c)||m.c||"",m.num?String(m.num):"",{v:r,s:st},det&&det.toLowerCase()!==r.toLowerCase()?det:""])});
+  afs.forEach(a=>{const mm=M_FULL.find(x=>x.n===a.n)||{};L.push(["",String(a.gr||"").trim(),a.n,cargoBase(a.c)||a.c||"",mm.num?String(mm.num):"",{v:a.pg?"Pago (afastado)":"Afastado",s:a.pg?3:0},a.pg?`Pagou ${afMes()} (conta como ativo e pago)`:""])});
+  const tx=pagRegionalTexto(mencao).split("\n"),R=[];
+  tx.forEach((l,i)=>{const m=l.match(/^(.+?) - (\d+)$/);R.push(i===0?[{v:l,s:2}]:m?[m[1],+m[2]]:[l])});
+  const blob=xlsxCriar([{nome:"Irmãos",linhas:L,larg:[6,8,22,24,16,18,36],congela:1,filtro:`A1:G${L.length}`},{nome:"Resumo",linhas:R,larg:[34,14]}]);
+  const nome=`Mensalidades_${String(DIV_NOME).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")}_${mes}_${ano}.xlsx`;
+  const f=new File([blob],nome,{type:blob.type});
+  try{if(ehCelular()&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 function afMes(num){const v=(DADOS.pag||{}).venc||new Date().toISOString().slice(0,10),m=+String(v).slice(5,7);
   return num?`${String(m).padStart(2,"0")}/${String(v).slice(0,4)}`:["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][m-1]}
 function afLocal(n,pg){try{const k="afpg_"+afMes(1),o=JSON.parse(localStorage.getItem(k)||"{}");o[n]={pg,ts:Date.now()};localStorage.setItem(k,JSON.stringify(o))}catch(_){}}
@@ -3279,6 +3330,7 @@ function pagRegionalAbrir(){afAplicaLocal();let v=document.getElementById("folha
     <button type="button" class="fa-it" id="regCop"><span class="fa-ico">📋</span><span><b>Copiar a mensagem</b><small>Para colar no grupo do regional</small></span></button>
     <button type="button" class="fa-it" id="regZap"><span class="fa-ico">📲</span><span><b>Abrir no WhatsApp</b><small>Com a mensagem pronta</small></span></button>
     <button type="button" class="fa-it" id="regFly"><span class="fa-ico">📸</span><span><b>Gerar fly de pagamentos</b><small>A imagem com a lista e o código para o regional fazer a leitura</small></span></button>
+    <button type="button" class="fa-it" id="regXlsx"><span class="fa-ico">📗</span><span><b>Gerar planilha Excel</b><small>Duas abas: cada irmão com o status e o resumo da mensagem</small></span></button>
     <button type="button" class="fa-fechar">Fechar</button></div>`;
   document.body.appendChild(v);
   const tx=()=>pagRegionalTexto(document.getElementById("regMen").value.trim());
@@ -3287,6 +3339,8 @@ function pagRegionalAbrir(){afAplicaLocal();let v=document.getElementById("folha
   document.getElementById("regCop").onclick=async e=>{const b=e.currentTarget.querySelector("b");try{await navigator.clipboard.writeText(tx());b.textContent="✅ Copiada: cole no grupo"}catch(_){alert(tx())}};
   document.getElementById("regZap").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(tx()),"_blank");
   document.getElementById("regFly").onclick=()=>{v.remove();const b=$("pagImg");if(b)b.click()};
+  document.getElementById("regXlsx").onclick=async e=>{const b=e.currentTarget.querySelector("b");b.textContent="⏳ Gerando…";
+    try{await pagRegionalXlsx(document.getElementById("regMen").value.trim());b.textContent="✅ Planilha gerada"}catch(er){b.textContent="Gerar planilha Excel";alert("Não consegui gerar a planilha ("+(er.message||er)+").")}};
   const afL=()=>{const L=document.getElementById("regAfL");if(!L)return;
     {const rs=document.getElementById("regAfRes"),n=(DADOS.afastados||[]).filter(a=>a.pg).length;if(rs)rs.textContent=n?` · ✅ ${n} pagou ${afMes()}`:""}   // o resumo aparece mesmo fechado   // ✓ uma vez por mês: marcado, vira "pagou · Desfazer"
     L.innerHTML=(DADOS.afastados||[]).map(a=>a.pg?`<div style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px;flex-wrap:wrap"><span>✅ <b>${esc(a.n)}</b> pagou ${afMes()}</span>
