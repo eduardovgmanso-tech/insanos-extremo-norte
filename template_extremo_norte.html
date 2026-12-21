@@ -555,7 +555,7 @@ body.adm[data-view="kit"] .v-painel{display:none!important}
 body.adm[data-view="kit"] .periodo{display:none}
 #kcZap[aria-disabled=true]{opacity:.45;pointer-events:none}
 #kcPrev{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;background:rgba(0,0,0,.4);border:1px solid var(--linha);border-radius:10px;padding:14px;max-height:70vh;overflow:auto;margin:0}
-body.adm #fichaView{display:none} #fichaView [data-cadab]:not(.cab-on){display:none!important} #fichaView [hidden]{display:none!important} .cad-abas{display:flex!important;width:100%;margin:0 0 14px} .cad-abas button{flex:1;padding:10px 4px} .cad-abas button[aria-selected="true"]{background:#E9B949;color:#111} .cad-tit{margin:0 0 8px} .cad-sub{font-size:17px} .cad-lugar{color:#7fd18b} .cp-pend{border:1px solid #E9B949;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(233,185,73,.08)} .cp-pend b{color:#E9B949} .cp-pend.ok{border-color:#3f9a54;background:rgba(63,154,84,.08)} .cp-pend.ok b{color:#7fd18b} .cad-lugar.alerta{color:#E9B949} .mc-card{border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0 0 10px;background:rgba(0,0,0,.35)} .mc-card .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .mc-card .mc-top b{color:#E9B949}
+body.adm #fichaView{display:none} #fichaView [data-cadab]:not(.cab-on){display:none!important} #fichaView [hidden]{display:none!important} .cad-abas{display:flex!important;width:100%;margin:0 0 14px} .cad-abas button{flex:1;padding:10px 4px} .cad-abas button[aria-selected="true"]{background:#E9B949;color:#111} .cad-tit{margin:0 0 8px} .cad-sub{font-size:17px} .cad-lugar{color:#7fd18b} .lanc-dot{position:absolute;top:-5px;right:-5px;width:13px;height:13px;border-radius:50%;background:#e5484d;border:2px solid #1b1712;box-shadow:0 0 0 2px rgba(229,72,77,.35);cursor:pointer} .lanc-pend{border:1px solid #e5484d;border-radius:12px;padding:10px 12px;margin:10px 0;background:rgba(229,72,77,.08)} .lanc-pend b{color:#ff8a8d} .lanc-pend button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(255,255,255,.08);color:inherit;padding:8px 2px;font:inherit;cursor:pointer} .lanc-pend button:hover{background:rgba(255,255,255,.05)} .lanc-pend small{color:#c9a3a4} .cp-pend{border:1px solid #E9B949;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(233,185,73,.08)} .cp-pend b{color:#E9B949} .cp-pend.ok{border-color:#3f9a54;background:rgba(63,154,84,.08)} .cp-pend.ok b{color:#7fd18b} .cad-lugar.alerta{color:#E9B949} .mc-card{border:1px solid var(--linha);border-radius:12px;padding:12px;margin:0 0 10px;background:rgba(0,0,0,.35)} .mc-card .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .mc-card .mc-top b{color:#E9B949}
 body.adm[data-view="ficha"] #fichaView{display:block}
 body.adm[data-view="ficha"] .v-painel{display:none!important}
 body.adm[data-view="ficha"] .periodo{display:none}
@@ -1298,9 +1298,10 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
   <section class="painel js so-adm" id="lancar" style="margin-top:22px">
     <div class="lanc-escolha"><span>O que você vai lançar ou alterar?</span>
       <div class="lw-tipos" role="tablist" id="lancTipos">
-        <button type="button" role="tab" data-lt="evento" aria-selected="true">📅 Evento</button>
+        <button type="button" role="tab" data-lt="evento" aria-selected="true" id="lancTabEv" style="position:relative">📅 Evento<span class="lanc-dot" id="lancDot" hidden></span></button>
         <button type="button" role="tab" data-lt="insight" aria-selected="false">💬 Insight</button>
       </div></div>
+    <div id="lancPend" class="lanc-pend" hidden></div>
     <div id="lancInsLugar"></div>
     <details id="lancDet" class="lanc-ev">
       <summary><div class="pag-cab" style="margin:0"><div><h2 style="margin:0">Lista do evento</h2><p class="sub" style="margin:4px 0 0">Marque quem foi, quem fez staff e quem faltou, e salve na nuvem.</p></div></div></summary>
@@ -2632,13 +2633,17 @@ function render(){
     const medP=porEv.reduce((s,x)=>s+x.p,0)/porEv.length,ult=[...porEv].reverse().find(x=>x.e.d<=HOJE_ISO&&x.pc!=null);
     const pm={};porEv.forEach(x=>{const k=x.e.d.slice(0,7);pm[k]=pm[k]||{p:0,a:0};pm[k].p+=x.p;pm[k].a+=x.a});const ms=Object.keys(pm).sort();
     let tend=null;if(ms.length>=2){const a1=pct(pm[ms[ms.length-1]].p,pm[ms[ms.length-1]].a),a0=pct(pm[ms[ms.length-2]].p,pm[ms[ms.length-2]].a);if(a1!=null&&a0!=null)tend={d:a1-a0,m:ms[ms.length-2]}}
-    const comPc=stats.filter(s=>s.pc!=null),emDia=comPc.filter(s=>s.pc>=75).length,aten=comPc.filter(s=>s.pc<50).length,J=porEv.reduce((s,x)=>s+x.j,0);
+    const comPc=stats.filter(s=>s.pc!=null),emDia=comPc.filter(s=>s.pc>=75).length,aten=comPc.filter(s=>s.pc<50).length;
+    // ❌ com/sem justificativa: só a partir do 1º evento com motivo registrado (quando o motivo passou a ser obrigatório); antes disso não havia o campo
+    const jIni=[...EV,...EV_TODOS].filter(e=>e.j&&Object.values(e.j).some(x=>String(x||"").trim()&&!/n[aã]o respondeu/i.test(x))).reduce((a,e)=>!a||e.d<a?e.d:a,""),
+      porJ=jIni?porEv.filter(x=>x.e.d>=jIni):[],AJ=porJ.reduce((s,x)=>s+x.a,0),J=porJ.reduce((s,x)=>s+x.j,0);
     const caixa=(r,v,sub,cor)=>`<div><span>${r}</span><b style="color:${cor||"inherit"}">${v}</b><em>${sub}</em></div>`;
     $("kpis").innerHTML=caixa("Média por evento",`${f1(medP)}<small> de ${mem.length}</small>`,"irmãos presentes")
       +caixa("Último evento",ult?ult.pc+"%":"–",ult?esc(ult.e.e)+" · "+ult.e.d.slice(8,10)+"/"+ult.e.d.slice(5,7):"",ult?corFaixa(ult.pc)[1]:"")
       +caixa("Tendência",tend?(tend.d>=0?"▲ ":"▼ ")+Math.abs(tend.d):"–",tend?`pontos vs. ${MC[+tend.m.slice(5,7)-1]}`:"precisa de 2 meses",tend?(tend.d>=0?"var(--presente)":"#D25A57"):"")
       +caixa("Irmãos em dia",`${emDia}<small> de ${comPc.length}</small>`,aten?`com 75% ou mais · ${aten} precisa${aten>1?"m":""} de atenção`:"com 75% ou mais")
-      +(A?`<div class="kpi-linha">❌ ${A} falta${A>1?"s":""} no período: <b>${Math.round(J*100/A)}%</b> com justificativa · <b>${100-Math.round(J*100/A)}%</b> sem</div>`:"");
+      +(AJ?`<div class="kpi-linha">❌ ${AJ} falta${AJ>1?"s":""} desde ${jIni.slice(8,10)}/${jIni.slice(5,7)}${jIni.slice(0,4)!==HOJE_ISO.slice(0,4)?"/"+jIni.slice(0,4):""} (quando o motivo passou a ser obrigatório): <b>${Math.round(J*100/AJ)}%</b> com justificativa · <b>${100-Math.round(J*100/AJ)}%</b> sem</div>`
+        :A?`<div class="kpi-linha">❌ ${A} falta${A>1?"s":""} no período</div>`:"");
     $("kpis").className="kpis pag-kpis kpis-novos"}
 
   // coluna genérica (integrantes, eventos e tops)
@@ -4926,9 +4931,24 @@ function lancZapAtualiza(){if(!$("lZapPrev"))return;const txt=lancZapTexto();$("
   $("lZapAviso").textContent=(lancInfo&&lancInfo.padrao?"Evento sem as informações da Lista: a mensagem sai como lista de presença.":"Leva todas as informações da Lista.")+" Ao salvar, ela vai também no aviso de \"Painel atualizado\", para o comando mandar no grupo."}
 function lancResumo(){const I=lancInfo||lancInfoPadrao($("lNome").value),f=Object.assign({},I.f||{});if($("lData").value)f.data=$("lData").value;let L={};try{if(I.tipo==="reuniao")L=lwSede(f)||{}}catch(_){}
   return {tipo:I.tipo,tnome:(LW_TIPOS[I.tipo]||{}).nome||I.tipo,hora:f.hora||f.conc_cheg||f.pe_hora||"",local:L.local||f.local||f.destino||"",endereco:L.endereco||f.endereco||f.pe_end||"",obs:f.obs||"",mapas:I.mapas!==false,f}}
+// 🔴 eventos que já aconteceram e têm irmão sem marcação. Quem entrou depois do evento não conta: vale a data "listas a partir de" /
+//    "na divisão desde" ou, sem ela, o primeiro evento em que ele tem marcação (antes da entrada os campos ficam em branco).
+function lancPendentes(){const h=new Date(),hoje=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,"0")}-${String(h.getDate()).padStart(2,"0")}`,vazio=v=>v===null||v===undefined||v==="";
+  const inicio=M_FULL.map((m,i)=>m.ls||m.dv||EV_TODOS.filter(e=>e.d&&!vazio((e.p||[])[i])).reduce((a,e)=>!a||e.d<a?e.d:a,"")||"9999");
+  return EV_TODOS.map((e,k)=>({e,k})).filter(({e})=>e.d&&e.d<=hoje).map(({e,k})=>{let tot=0,falta=0;
+    M_FULL.forEach((m,i)=>{if(inicio[i]>e.d)return;tot++;if(vazio((e.p||[])[i]))falta++});
+    return {e,k,tot,falta}}).filter(x=>x.falta>0).sort((a,b)=>a.e.d<b.e.d?1:-1)}
+function lancPendUI(){const dot=$("lancDot");if(!dot)return;const L=lancPendentes(),tx=x=>`${fmtD(x.e.d)} · ${x.e.e} — ${x.falta>=x.tot?"sem lançamento":`${x.falta} sem marcação`}`;
+  dot.hidden=!L.length;$("lancTabEv").title=L.length?`🔴 Eventos com irmão sem marcação:\n${L.map(tx).join("\n")}`:"";
+  const P=$("lancPend");if(!L.length){P.hidden=true;return}
+  P.innerHTML=`<b>🔴 ${L.length} evento${L.length>1?"s":""} com irmão sem marcação</b> <small>(toque para abrir)</small>`+L.map(x=>`<button type="button" data-pk="${x.k}">${esc(tx(x))}</button>`).join("");
+  dot.onclick=ev=>{ev.stopPropagation();P.hidden=!P.hidden;try{lancTipo("evento")}catch(_){}};
+  P.onclick=ev=>{const b=ev.target.closest("[data-pk]");if(!b)return;const s=$("lEv");s.value=b.dataset.pk;s.dispatchEvent(new Event("change"));P.hidden=true;
+    const det=$("lancDet");if(det)det.open=true;setTimeout(()=>{const l=$("lCampos");if(l)l.scrollIntoView({block:"start",behavior:"smooth"})},150)}}
 // seletor do evento: novo, ou um já lançado (para corrigir a lista; a nuvem atualiza a mesma linha)
 function lancEventos(){const s=$("lEv");if(!s)return;const evs=EV_TODOS.map((e,k)=>({...e,k})).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.k-a.k);
-  s.innerHTML=`<option value="novo">➕ Novo ou alterar evento</option>`+evs.map(e=>`<option value="${e.k}">${fmtD(e.d)} · ${evConv(e.d,e.e)?"🤝 ":""}${esc(e.e)}</option>`).join("");s.value="novo";
+  const pend=new Set(lancPendentes().map(x=>x.k));
+  s.innerHTML=`<option value="novo">➕ Novo ou alterar evento</option>`+evs.map(e=>`<option value="${e.k}">${pend.has(e.k)?"🔴 ":""}${fmtD(e.d)} · ${evConv(e.d,e.e)?"🤝 ":""}${esc(e.e)}</option>`).join("");s.value="novo";setTimeout(lancPendUI,0);
   s.onchange=()=>{lancFiltro=null;const k=s.value,e=k==="novo"?null:EV_TODOS[+k];if($("lCat"))$("lCat").value=e&&evConv(e.d,e.e)?"convidado":"oficial";
     const hoje=new Date();$("lData").value=e?e.d:`${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,"0")}-${String(hoje.getDate()).padStart(2,"0")}`;$("lNome").value=e?e.e:"";
     Object.keys(lanc).forEach(n=>{const i=M_FULL.findIndex(x=>x.n===n),v=e?e.p[i]:null;lanc[n]=v===1?(e.st&&e.st[i]?"Staff":"Sim"):v==="S"?"Staff":v===0?"Não":v==="-"?"-":""});   // 🛠️ quem fez staff volta como staff
