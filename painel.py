@@ -744,6 +744,16 @@ APH = []               # APH da regional (aba APH): [{pos, nome, tel, st, quando
 ENQ = {}               # enquete do comando (abas Enquetes e Votos): a última; a contagem só vai para o painel do comando
 STOBS = {}             # 🛠️ observações do staff (aba Justificativas, Aba = "Staff"): (data ISO, evento) -> {irmão: obs}
 JUST = {}              # motivos das faltas (aba Justificativas): (data ISO, evento em minúsculas) -> {irmão: motivo}
+
+def _kn(t):
+    """Nome sem acento, sem maiúsculas e com espaços simples: o evento/irmão da Justificativas casa com o da Presenca
+    mesmo se foi digitado um pouco diferente ("Ação  Social" x "acao social")."""
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+def _kev(d, e):
+    return (d, _kn(e))
 ZAP_CTX = {}           # o que a mensagem do evento para o WhatsApp precisa (integrantes, entrada de cada um na divisão)
 HOJE_EVS = []          # eventos de hoje (nome, horário): o bom-dia das 9h cita
 ZAP_PAG = ""           # mensagem pronta da situação dos pagamentos (vai dentro do aviso de pagamento novo: abre direto no WhatsApp)
@@ -2633,8 +2643,8 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
                         "tot": len(pres), "anos": anos}
             except Exception:
                 return None
-        lista = lambda evs: [[e["d"], e["e"], conta(e["p"][i], i, e["d"])] + ([JUST[(e["d"], e["e"].strip().lower())][m["n"]]]
-                              if m["n"] in JUST.get((e["d"], e["e"].strip().lower()), {}) else []) for e in sorted(evs, key=lambda x: x["d"], reverse=True)
+        _jm = lambda e: next((v for k, v in JUST.get(_kev(e["d"], e["e"]), {}).items() if _kn(k) == _kn(m["n"])), None)   # motivo do irmão (nome sem acento/maiúscula)
+        lista = lambda evs: [[e["d"], e["e"], conta(e["p"][i], i, e["d"])] + ([_jm(e)] if _jm(e) else []) for e in sorted(evs, key=lambda x: x["d"], reverse=True)
                              if e["d"].startswith(ano) and conta(e["p"][i], i, e["d"]) is not None]
         dados = {"email": email, "push": MEU_PUSH, "cu": (NUVEM or {}).get("url", ""), "n": m["n"], "c": m.get("c", ""), "ent": m.get("ent", ""), "reinst": AVISO_REINSTALAR if AVISO_REINSTALAR.get("quem") == "todos" else None,
                  "sede": str(DIV.get("sede_endereco", "")), "sede_n": str(DIV.get("sede_local", "")),
@@ -4491,12 +4501,12 @@ def main():
             for r in wb["Justificativas"].iter_rows(min_row=2, max_col=5, values_only=True):
                 dj, ej, aj, nj, mj = (list(r) + [None] * 5)[:5]
                 if dj and ej and nj and mj and str(aj or "").strip().lower() == "staff":
-                    STOBS.setdefault((iso_qualquer(dj), str(ej).strip().lower()), {})[str(nj).strip()] = str(mj).strip()
+                    STOBS.setdefault(_kev(iso_qualquer(dj), ej), {})[str(nj).strip()] = str(mj).strip()
                     continue
                 if not (dj and ej and nj and mj) or str(aj or "Presenca").strip().lower() != "presenca":
                     continue
                 dj = iso_qualquer(dj)
-                JUST.setdefault((dj, str(ej).strip().lower()), {})[str(nj).strip()] = str(mj).strip()
+                JUST.setdefault(_kev(dj, ej), {})[str(nj).strip()] = str(mj).strip()
         print(f"Justificativas lidas: {sum(len(x) for x in JUST.values())} motivo(s) em {len(JUST)} evento(s).")
     except Exception as e:
         print(f"Aviso: justificativas não lidas ({type(e).__name__}: {e}).")
@@ -4933,8 +4943,10 @@ def main():
         print(f"Aviso: contexto da mensagem do evento não montado ({type(e).__name__}: {e}).")
     def _ev_adm(e):
         k_ = (e["d"], e["e"].strip().lower()); x = dict(e)
-        if k_ in JUST: x["j"] = JUST[k_]
-        if k_ in STOBS: x["so"] = STOBS[k_]
+        kn_ = _kev(e["d"], e["e"])
+        _nome = {_kn(m_["n"]): m_["n"] for m_ in membros}   # o nome do irmão como está no painel
+        if kn_ in JUST: x["j"] = {_nome.get(_kn(a), a): v for a, v in JUST[kn_].items()}
+        if kn_ in STOBS: x["so"] = {_nome.get(_kn(a), a): v for a, v in STOBS[kn_].items()}
         if k_ in INFO_EV: x["info"] = INFO_EV[k_]
         return x
     eventos_adm = [_ev_adm(e) for e in eventos]

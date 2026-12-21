@@ -82,6 +82,7 @@ button.limpar:hover{background:rgba(236,231,220,.08)}
 h2{font-family:var(--titulo);font-weight:800;font-size:28px;letter-spacing:.02em;margin:0 0 4px}
 .sub{color:var(--osso2);font-size:13px;margin:0 0 16px}
 .legenda{display:flex;gap:16px;font-size:13px;color:var(--osso2);margin-bottom:14px}
+.mot-leg{flex-wrap:wrap;gap:8px 16px} .mot-pilha{display:flex;flex-direction:column;gap:2px;justify-content:flex-end} .mot-pilha i{display:block;min-height:2px} .mot-pilha i:first-child{border-radius:4px 4px 0 0} #motMembros .cpct{color:var(--osso)!important}
 .legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 
 .grade>*,.painel{min-width:0}
@@ -996,6 +997,13 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
       <p class="sub">Cada coluna é um integrante: verde são presenças, vermelho são faltas. Toque numa coluna para destacar o integrante; toque num espaço vazio para voltar a todos.</p>
       <div class="legenda"><span><i style="background:var(--presente)"></i>Presente</span><span><i style="background:var(--sangue)"></i>Ausente</span></div>
       <div class="colunas" id="listaMembros"></div>
+      <div class="mot-bloco" id="motBloco" hidden>
+        <h3 style="margin:22px 0 4px">❌ Motivos das faltas</h3>
+        <p class="sub" id="motSub"></p>
+        <div class="legenda mot-leg" id="motLeg"></div>
+        <div class="colunas" id="motMembros"></div>
+        <p class="nota" id="motDet" style="margin:10px 0 0"></p>
+      </div>
     </section>
     <section class="painel" id="secEv">
       <h2 id="tEventos">Por evento</h2>
@@ -2642,9 +2650,18 @@ function render(){
       +caixa("Último evento",ult?ult.pc+"%":"–",ult?esc(ult.e.e)+" · "+ult.e.d.slice(8,10)+"/"+ult.e.d.slice(5,7):"",ult?corFaixa(ult.pc)[1]:"")
       +caixa("Tendência",tend?(tend.d>=0?"▲ ":"▼ ")+Math.abs(tend.d):"–",tend?`pontos vs. ${MC[+tend.m.slice(5,7)-1]}`:"precisa de 2 meses",tend?(tend.d>=0?"var(--presente)":"#D25A57"):"")
       +caixa("Irmãos em dia",`${emDia}<small> de ${comPc.length}</small>`,aten?`com 75% ou mais · ${aten} precisa${aten>1?"m":""} de atenção`:"com 75% ou mais")
-      +(AJ?`<div class="kpi-linha">❌ ${AJ} falta${AJ>1?"s":""} desde ${jIni.slice(8,10)}/${jIni.slice(5,7)}${jIni.slice(0,4)!==HOJE_ISO.slice(0,4)?"/"+jIni.slice(0,4):""} (quando o motivo passou a ser obrigatório): <b>${Math.round(J*100/AJ)}%</b> com justificativa · <b>${100-Math.round(J*100/AJ)}%</b> sem</div>`
+      +(AJ?`<div class="kpi-linha">❌ ${AJ} falta${AJ>1?"s":""} desde ${jIni.slice(8,10)}/${jIni.slice(5,7)}${jIni.slice(0,4)!==HOJE_ISO.slice(0,4)?"/"+jIni.slice(0,4):""} (quando o motivo passou a ser obrigatório): <b>${Math.round(J*100/AJ)}%</b> com justificativa · <b>${100-Math.round(J*100/AJ)}%</b> sem${AJ>J?` · <a href="#" id="kpiSemMot" style="color:inherit;text-decoration:underline">🔎 ver quais</a>`:""}</div>`
         :A?`<div class="kpi-linha">❌ ${A} falta${A>1?"s":""} no período</div>`:"");
-    $("kpis").className="kpis pag-kpis kpis-novos"}
+    $("kpis").className="kpis pag-kpis kpis-novos";
+    // 🔎 faltas sem motivo: em qual evento e de quem (para conferir com a aba Justificativas)
+    {const a=$("kpiSemMot");if(a)a.onclick=ev=>{ev.preventDefault();if(document.querySelector(".semmot-cx"))return;
+      const L=porJ.map(x=>({e:x.e,q:mem.filter(m=>x.e.p[m.i]===0).map(m=>({n:m.n,mo:(x.e.j||{})[m.n]||""})).filter(y=>!y.mo||/n[aã]o respondeu/i.test(y.mo))})).filter(x=>x.q.length).sort((a,b)=>a.e.d<b.e.d?1:-1);
+      const v=document.createElement("div");v.className="fa-veu";
+      v.innerHTML=`<div class="fa-cx semmot-cx" role="dialog" aria-label="Faltas sem motivo"><h3 style="margin:0 0 4px">🔎 Faltas sem motivo registrado</h3>
+        <p class="nota" style="margin:0 0 12px">Desde ${jIni.slice(8,10)}/${jIni.slice(5,7)}. Se na planilha o motivo está preenchido, confira na aba <b>Justificativas</b> se a <b>data</b> e o <b>nome do evento</b> estão iguais aos da aba Presenca.</p>
+        <div style="max-height:55vh;overflow:auto">${L.map(x=>`<p style="margin:0 0 10px"><b>${x.e.d.slice(8,10)}/${x.e.d.slice(5,7)} · ${esc(x.e.e)}</b><br><span class="nota">${x.q.map(y=>esc(y.n)+(y.mo?` <i>(“${esc(y.mo)}”)</i>`:"")).join(", ")}</span></p>`).join("")}</div>
+        <div class="lw-bts" style="margin-top:10px"><button type="button" class="btn" id="semmotF">Fechar</button></div></div>`;
+      document.body.appendChild(v);const f=()=>v.remove();v.querySelector("#semmotF").onclick=f;v.onclick=e2=>{if(e2.target===v)f()}}}}
 
   // coluna genérica (integrantes, eventos e tops)
   const MARCA={"1":["m1","presente"],"0":["m0","ausente"],"-":["mn","não conta"],"null":["mn","sem registro"]};
@@ -2696,6 +2713,9 @@ function render(){
   $("listaMembros").innerHTML=ord.length?ord.map(s=>coluna({ativa:st.nome===s.n,attr:`data-nome="${esc(s.n)}"`,
       tit:`${s.n} · Nº ${s.num}${anivIdade(s)?" · "+anivIdade(s):""} · ${s.p} presenças, ${s.a} faltas`,pc:s.pc,t:s.p+s.a,max:maxM,p:s.p,a:s.a,rot:s.n,sub2:anivIdade(s)})).join("")
     :`<div class="vazio">Nenhum integrante com esses filtros. Limpe o cargo.</div>`;
+
+  // ❌ motivos das faltas, por integrante (mesma ordem do gráfico de cima): só eventos desde que o motivo virou obrigatório
+  try{motivosUI(ord,evs,sel)}catch(e){console.warn("motivos",e)}
 
   // por evento
   if(MODO==="individual"){
@@ -4931,6 +4951,26 @@ function lancZapAtualiza(){if(!$("lZapPrev"))return;const txt=lancZapTexto();$("
   $("lZapAviso").textContent=(lancInfo&&lancInfo.padrao?"Evento sem as informações da Lista: a mensagem sai como lista de presença.":"Leva todas as informações da Lista.")+" Ao salvar, ela vai também no aviso de \"Painel atualizado\", para o comando mandar no grupo."}
 function lancResumo(){const I=lancInfo||lancInfoPadrao($("lNome").value),f=Object.assign({},I.f||{});if($("lData").value)f.data=$("lData").value;let L={};try{if(I.tipo==="reuniao")L=lwSede(f)||{}}catch(_){}
   return {tipo:I.tipo,tnome:(LW_TIPOS[I.tipo]||{}).nome||I.tipo,hora:f.hora||f.conc_cheg||f.pe_hora||"",local:L.local||f.local||f.destino||"",endereco:L.endereco||f.endereco||f.pe_end||"",obs:f.obs||"",mapas:I.mapas!==false,f}}
+// ❌ motivos das faltas: Trabalho, Família, Viagem, Outro (cores validadas para o fundo escuro), Não respondeu (cinza) e Sem motivo (vermelho)
+const MOT_CAT=[["trab","Trabalho","#338ced"],["fam","Família","#e76624"],["viag","Viagem","#00a888"],["out","Outro motivo","#d28e05"],["nr","Não respondeu","#8f887d"],["sem","Sem motivo","#D25A57"]];
+function motCat(mo){const z=zNorm(String(mo||""));if(!z.trim())return "sem";if(/nao respond/.test(z))return "nr";if(/trabal/.test(z))return "trab";if(/famil/.test(z))return "fam";if(/viag/.test(z))return "viag";return "out"}
+function justInicio(){return [...EV,...EV_TODOS].filter(e=>e.j&&Object.values(e.j).some(x=>String(x||"").trim()&&!/n[aã]o respondeu/i.test(x))).reduce((a,e)=>!a||e.d<a?e.d:a,"")}
+function motivosUI(ord,evs,sel){const B=$("motBloco");if(!B)return;const ini=justInicio();if(!ini||MODO==="individual"){B.hidden=true;return}
+  const E=evs.filter(e=>e.d>=ini),br=ini.slice(8,10)+"/"+ini.slice(5,7);
+  const lin=ord.map(s=>{const c={};MOT_CAT.forEach(([k])=>c[k]=0);let t=0;E.forEach(e=>{if(e.p[s.i]===0){t++;c[motCat((e.j||{})[s.n])]++}});return {s,c,t}});
+  const maxF=Math.max(1,...lin.map(x=>x.t)),tot={};MOT_CAT.forEach(([k])=>tot[k]=lin.reduce((a,x)=>a+x.c[k],0));const T=lin.reduce((a,x)=>a+x.t,0);
+  B.hidden=!E.length;if(!E.length)return;
+  $("motSub").textContent=`Cada coluna mostra as faltas do integrante desde ${br} (quando o motivo passou a ser obrigatório), divididas pelo motivo. A altura é a quantidade de faltas. Toque numa coluna para ver os números.`;
+  $("motLeg").innerHTML=MOT_CAT.filter(([k])=>tot[k]).map(([k,r,cor])=>`<span><i style="background:${cor}"></i>${r}</span>`).join("");
+  const pc=(n,t)=>t?Math.round(n*100/t)+"%":"0%",det=(c,t)=>MOT_CAT.filter(([k])=>c[k]).map(([k,r])=>`${r} ${c[k]} (${pc(c[k],t)})`).join(" · ");
+  $("motMembros").classList.toggle("foco",!!sel);
+  $("motMembros").innerHTML=lin.map(x=>`<div class="col ${sel&&sel.n===x.s.n?"ativa":""}" tabindex="0" data-nome="${esc(x.s.n)}" title="${esc(x.s.n+" · "+(x.t?`${x.t} falta${x.t>1?"s":""}: `+det(x.c,x.t):"nenhuma falta"))}">
+      <span class="cpct">${x.t||"–"}</span>
+      <span class="area">${x.t?`<span class="pilha mot-pilha" style="height:${x.t*100/maxF}%">${MOT_CAT.filter(([k])=>x.c[k]).map(([k,,cor])=>`<i style="flex:${x.c[k]} 0 0;background:${cor}"></i>`).join("")}</span>`:""}</span>
+      <span class="crot">${esc(x.s.n)}</span></div>`).join("");
+  const um=sel?lin.find(x=>x.s.n===sel.n):null;
+  $("motDet").innerHTML=um?`<b>${esc(um.s.n)}</b>: ${um.t?`${um.t} falta${um.t>1?"s":""} desde ${br} — ${esc(det(um.c,um.t))}`:`nenhuma falta desde ${br}`}`
+    :T?`<b>Todos</b>: ${T} faltas desde ${br} — ${esc(det(tot,T))}`:""}
 // 🔴 eventos que já aconteceram e têm irmão sem marcação. Quem entrou depois do evento não conta: vale a data "listas a partir de" /
 //    "na divisão desde" ou, sem ela, o primeiro evento em que ele tem marcação (antes da entrada os campos ficam em branco).
 function lancPendentes(){const h=new Date(),hoje=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,"0")}-${String(h.getDate()).padStart(2,"0")}`,vazio=v=>v===null||v===undefined||v==="";
