@@ -420,6 +420,14 @@ body.adm .wrap{margin-left:212px}
 .lateral button[aria-current=page]{background:rgba(236,231,220,.14);color:var(--osso);box-shadow:inset 3px 0 0 var(--presente)}
 .lateral button .qt{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:20px;background:var(--sangue);color:#fff}
 .lateral button:focus-visible{outline:2px solid var(--osso);outline-offset:2px}
+/* 📱 celular deitado: a barra de baixo e o título ficam mais baixos, para sobrar tela para o conteúdo */
+@media (orientation:landscape) and (max-height:500px){
+  body.adm .lateral{padding-top:3px!important;padding-bottom:calc(3px + env(safe-area-inset-bottom,0px))!important}
+  body.adm .lateral button{flex-direction:row!important;gap:6px!important;min-height:38px;padding:4px 2px!important;font-size:11px!important}
+  body.adm .lateral button svg{width:18px!important;height:18px!important;flex:0 0 18px}
+  body.adm .lateral button .qt{left:auto!important;right:6px;top:2px}
+  header h1{font-size:28px!important;line-height:1.1}
+}
 body.adm[data-view="pag"] .v-painel,body.adm[data-view="lancar"] .v-painel{display:none!important}
 body.adm #pagView,body.adm #lancar{display:none}
 body.adm[data-view="lancar"] .periodo{display:none}

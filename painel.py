@@ -1521,6 +1521,13 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     .nav-m button[aria-pressed="true"]{background:rgba(236,231,220,.12);color:#ECE7DC}
     .nav-m .nav-sos{transform:translateY(-14px);background:#c62828;color:#fff;border-radius:50%;width:66px;height:66px;margin:0 auto;justify-content:center;box-shadow:0 0 0 4px rgba(13,11,9,.95),0 6px 18px rgba(198,40,40,.55)}
     .nav-m .nav-sos i{font-size:24px}.nav-m .nav-sos span{font-size:11px;font-weight:900;letter-spacing:.5px}
+@media (orientation:landscape) and (max-height:500px){   /* 📱 celular deitado: barra de baixo mais baixa, para sobrar tela */
+  .nav-m{padding:3px 8px calc(4px + env(safe-area-inset-bottom,0px));align-items:center}
+  .nav-m button{flex-direction:row;gap:6px;padding:5px 2px;font-size:12px}
+  .nav-m button i{font-size:18px}
+  .nav-m .nav-sos{transform:none;width:auto;height:38px;border-radius:19px;padding:0 14px;flex-direction:row;gap:6px}
+  .nav-m .nav-sos i{font-size:18px}
+}
     body{padding-bottom:96px}
     #app .cart-bts,#app .sos-meu,#app .msg-meu{display:none!important}
     #ajIco{width:44px;height:44px;border-radius:50%;border:1px solid rgba(236,231,220,.25);background:rgba(236,231,220,.06);font-size:19px;flex:none}
@@ -4062,7 +4069,8 @@ def arquivos_app():
     """Arquivos que fazem o link virar "app" (instalável no celular): manifestos, ajudante (sw.js) e ícones."""
     def manifesto(nome, curto, inicio):
         return json.dumps({"id": inicio, "name": nome, "short_name": curto, "start_url": inicio, "scope": "./",
-                           "display": "standalone", "orientation": "portrait", "background_color": "#000000", "theme_color": "#0b0b0b",
+                           "display": "standalone", "orientation": "any",   # gira com o celular (vertical e horizontal)
+                           "background_color": "#000000", "theme_color": "#0b0b0b",
                            "lang": "pt-BR", "icons": [{"src": f"icon-{t}.png", "sizes": f"{t}x{t}", "type": "image/png", "purpose": "any maskable"} for t in (192, 512)],
                            # compartilhar: no WhatsApp, Compartilhar › Insanos ADM manda a imagem do fly direto para a tela Lista (Android)
                            "share_target": {"action": "compartilhar-fly", "method": "POST", "enctype": "multipart/form-data",
