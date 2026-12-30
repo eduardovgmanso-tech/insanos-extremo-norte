@@ -552,7 +552,7 @@ def fechar_insights(api, pid):
         if not ap:
             continue
         sit = _sa(row[C["sit"] - 1]) if C.get("sit") else ""
-        if sit.startswith(("afast", "exclu")):
+        if sit.startswith(("afast", "exclu", "saiu")):
             fora.add(ap)
         for c_x in (c_ls, c_dv):   # a entrada: "Listas a partir de" ou, sem ela, "Na divisão desde"
             if c_x is not None and row[c_x] not in ("", None) and data(row[c_x]):
@@ -921,7 +921,7 @@ def _apos_auto(api, pid, aba, C, fim_tab, ap, cargo, entrada=None, nasc=None):
         if _sa(a) == _sa(ap):
             meu = k
             continue
-        if _sa(cel(row, c_sit)).startswith(("afast", "exclu")):
+        if _sa(cel(row, c_sit)).startswith(("afast", "exclu", "saiu")):
             continue
     eu = chave(_rank_cargo(cargo),
                _dia(entrada) if entrada else (meu[1] if meu and meu[1] != INF else None),
@@ -930,7 +930,7 @@ def _apos_auto(api, pid, aba, C, fim_tab, ap, cargo, entrada=None, nasc=None):
     for r in range(2, fim_tab + 1):
         row = v[r - 1] if r - 1 < len(v) else []
         a = str(cel(row, 1)).strip()
-        if not a or _sa(a) == _sa(ap) or _sa(cel(row, c_sit)).startswith(("afast", "exclu")):
+        if not a or _sa(a) == _sa(ap) or _sa(cel(row, c_sit)).startswith(("afast", "exclu", "saiu")):
             continue
         k = chave(_rank_cargo(cel(row, 2)), _dia(cel(row, c_ent)), _dia(cel(row, c_nas)))
         if k <= eu and (ante is None or (k, r) >= ante[0]):
@@ -939,7 +939,7 @@ def _apos_auto(api, pid, aba, C, fim_tab, ap, cargo, entrada=None, nasc=None):
 
 def aplicar_integrante(api, pid, d):
     ap, acao = str(d.get("apelido", "")).strip(), d.get("acao")
-    if not ap or acao not in ("novo", "afastar", "reativar", "excluir", "cargo", "dados"):
+    if not ap or acao not in ("novo", "afastar", "reativar", "excluir", "cargo", "dados", "saiu"):
         return "pedido incompleto"
     aba, C, linhas, fim_tab, ult_col = _di_mapa(api, pid)
     sid = _ids(api, pid)[aba]
@@ -1017,6 +1017,12 @@ def aplicar_integrante(api, pid, d):
             return f"{ap}: nenhum dado para completar (nada feito)"
         _gravar(api, pid, gr)
         return f"{ap}: dados completados ({', '.join(feitos)})"
+    if acao == "saiu":   # 🚪 saiu da divisão (transferido, desligado): fica na planilha com o histórico, mas fora de tudo (listas, pagamentos, regional, acesso)
+        gr = [(f"'{aba}'!{_col(C['sit'])}{r}", "Saiu da divisão")]
+        if C.get("desde") and d.get("desde"):
+            gr.append((f"'{aba}'!{_col(C['desde'])}{r}", datetime.datetime.strptime(d["desde"], "%Y-%m-%d").strftime("%d/%m/%Y")))
+        _gravar(api, pid, gr)
+        return f"{ap}: saiu da divisão em {d.get('desde', '')} (o histórico fica na planilha)"
     if acao == "afastar":
         gr = [(f"'{aba}'!{_col(C['sit'])}{r}", "Afastado")]
         if C.get("desde") and d.get("desde"):
@@ -2102,7 +2108,7 @@ def _resumo_item(d):
         if tp == "integrante":
             if d.get("acao") == "cargo":
                 return f"Cadastro: {d.get('apelido', '')} agora é {d.get('cargo', '')}"
-            return f"Cadastro: {({'novo': 'novo integrante', 'afastar': 'afastado', 'reativar': 'reativado', 'excluir': 'excluído', 'dados': 'dados completados de'}).get(d.get('acao'), d.get('acao'))} {d.get('apelido', '')}"
+            return f"Cadastro: {({'novo': 'novo integrante', 'afastar': 'afastado', 'reativar': 'reativado', 'excluir': 'excluído', 'dados': 'dados completados de', 'saiu': 'saiu da divisão:'}).get(d.get('acao'), d.get('acao'))} {d.get('apelido', '')}"
     except Exception:
         pass
     return str(tp or "alteração")

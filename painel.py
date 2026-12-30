@@ -3513,7 +3513,7 @@ def inativos_planilha():
     cs = next((k for k, v in enumerate(cab) if v.startswith("situa")), None)
     if cs is None:
         return set()
-    return {str(r[1]).strip().lower() for r in linhas[1:] if r[1] and cs < len(r) and str(r[cs] or "").strip().lower()[:5] in ("afast", "exclu")}
+    return {str(r[1]).strip().lower() for r in linhas[1:] if r[1] and cs < len(r) and (str(r[cs] or "").strip().lower()[:5] in ("afast", "exclu") or str(r[cs] or "").strip().lower().startswith("saiu"))}
 
 # ---------------------------------------------------------------------
 #  Notificações no celular (app "Insanos ADM"): pagamento novo, aniversário amanhã e fim de afastamento
@@ -4416,7 +4416,7 @@ def main():
             dd = r_full[col_desde] if col_desde is not None and col_desde < len(r_full) else None
             if isinstance(dd, datetime.datetime):
                 dd = dd.date()
-            situ[apelido.lower()] = {"s": "afastado" if sv.startswith("afast") else "excluido" if sv.startswith("exclu") else "ativo",
+            situ[apelido.lower()] = {"s": "afastado" if sv.startswith("afast") else "excluido" if sv.startswith(("exclu", "saiu")) else "ativo",   # "Saiu da divisão" = fora de tudo, como excluído
                                      "desde": dd if isinstance(dd, datetime.date) else None, "linha": n_linha,
                                      "d": r[3], "grau": str(r[4]) if r[4] is not None else "", "apelido": apelido, "cargo": texto(r[2])}
             ordem_di.append(apelido.lower())
@@ -4482,7 +4482,11 @@ def main():
     EMAIL_APELIDO.update({e: ap for ap, e in emails.items() if "@" in e})
     EMAIL_APELIDO_INV.clear()
     EMAIL_APELIDO_INV.update({ap: e for ap, e in emails.items() if "@" in e})
-    senhas = [email_de(nome) for nome in AUTORIZADOS]
+    # comando fixo do divisao.json: quem saiu da divisão (ou não está mais na planilha) perde o acesso sozinho, sem travar o painel
+    _fora = [n for n in AUTORIZADOS if situ.get(n.lower(), {}).get("s") == "excluido" or n.lower() not in situ]
+    for n in _fora:
+        print(f"Aviso de acesso: {n} está na lista 'autorizados' do divisao.json, mas saiu da divisão (ou não está na planilha): ficou sem acesso ao ADM. Tire o nome do divisao.json.")
+    senhas = [email_de(nome) for nome in AUTORIZADOS if nome not in _fora]
     # ADM liberados pela tela Acessos (além dos fixos do divisao.json): só quem tem e-mail na planilha
     ADM_EXTRA[:] = [n for n in _json_estado("adm_extra.json", []) if isinstance(n, str) and n.lower() not in [a.lower() for a in AUTORIZADOS]]
     for n in ADM_EXTRA:
@@ -5054,7 +5058,7 @@ def main():
     avisos_diarios(so_depois_das_9=True)     # se o computador estava desligado às 9h, o aviso do dia sai agora
     print(f"Individuais:   {len(membros)} arquivos na pasta Individuais (sem senha)" if GERAR_INDIVIDUAIS
           else "Individuais:   agora são imagens (no ADM, filtre o integrante e toque em 📸 Gerar imagem)")
-    print("Acesso ao geral e ao ADM: e-mail de " + ", ".join(AUTORIZADOS) + " (ou a senha coletiva no geral)")
+    print("Acesso ao geral e ao ADM: e-mail de " + ", ".join(n for n in AUTORIZADOS if n not in _fora) + " (ou a senha coletiva no geral)")
     if AUTORIZADOS_SO_GERAL:
         print("Só o painel geral, com o CPF: " + ", ".join(AUTORIZADOS_SO_GERAL))
     _marca("   preparar a publicação")

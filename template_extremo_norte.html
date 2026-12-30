@@ -1182,11 +1182,11 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
       </div>
     </div>
     <div class="cad-bloco" data-cadab="alt">
-      <h2 class="cad-sub">👥 Afastar, reativar ou excluir</h2>
+      <h2 class="cad-sub">👥 Afastar, saiu da divisão, reativar ou excluir</h2>
       <div class="lw-campos" id="sitCampos">
         <label>Integrante<select id="sitQuem"></select></label>
         <label>O que fazer<select id="sitAcao"></select></label>
-        <label id="sitDesdeRot">Data do pedido de afastamento<input type="date" id="sitDesde"></label>
+        <label id="sitDesdeRot"><span id="sitDesdeTx">Data do pedido de afastamento</span><input type="date" id="sitDesde"></label>
         <p class="nota inteiro cad-lugar" id="sitLugar" style="margin:0"></p>
       </div>
       <div class="lw-bts" style="margin-top:12px"><button type="button" class="btn" id="sitGerar">Gerar alteração</button></div>
@@ -1194,7 +1194,7 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
     </div>
     <div class="cad-bloco" data-cadab="cargo" style="margin-top:0;border-top:0;padding-top:0">
       <h2>🔁 Mudar cargo</h2>
-      <p class="sub">Escolha para onde o irmão vai. O grau e o lugar na lista saem sozinhos: comando no topo (Diretor, Sub Diretor, Social e ADM) e depois Full, Meio, PP e Camiseta, do mais antigo no MC para o mais novo. A presença, os insights e os pagamentos acompanham o irmão.</p>
+      <p class="sub">Escolha para onde o irmão vai. O grau e o lugar na lista saem sozinhos: comando no topo (Diretor, Sub Diretor, Social e ADM, grau VI) e depois Full, Meio, PP e Camiseta, do mais antigo no MC para o mais novo. A presença, os insights e os pagamentos acompanham o irmão.</p>
       <div id="mcLista" style="margin-top:12px"></div>
       <div class="lw-bts" style="margin-top:4px"><button type="button" class="btn" id="mcMais">➕ Adicionar outra mudança</button><button type="button" class="btn zap" id="mcGerar">Gerar alteração</button></div>
       <p class="nota" style="margin:8px 0 0">A assinatura da mensagem de pagamentos é automática: assina quem tem o cargo de ADM.</p>
@@ -1235,8 +1235,8 @@ html.eco .hl-env,html.eco .cav,html.eco .cav-dash,html.eco .pres .cv{filter:none
   </section>
 
   <section class="painel js so-adm" id="dashView">
-    <div class="pag-cab"><div><h2 style="margin:0">Dashboard</h2><p class="sub" style="margin:4px 0 0">1 mês: o resumo comparado ao mês anterior. 2 ou mais meses: o comparativo.</p></div>
-      <div class="pag-bts"><button type="button" class="btn" id="dashImg">📸 Gerar imagem</button><button type="button" class="btn zap" id="dashC8">📤 Para o Comando VIII</button></div></div>
+    <div class="pag-cab"><div><h2 style="margin:0">Dashboard</h2><p class="sub" style="margin:4px 0 0">1 mês: o resumo comparado ao mês anterior. 2 ou mais meses: o comparativo. 🗂️ Visão geral: o ano inteiro do mês escolhido, numa imagem.</p></div>
+      <div class="pag-bts"><button type="button" class="btn" id="dashImg">📸 Gerar imagem</button><button type="button" class="btn" id="dashVG">🗂️ Visão geral do ano</button><button type="button" class="btn zap" id="dashC8">📤 Para o Comando VIII</button></div></div>
     <label class="dash-mes">Meses<div class="multi" id="dashMesM"><button type="button" class="multi-bt" id="dashMesBt">Escolha o mês</button><div class="multi-op" id="dashMesOp" hidden></div></div></label>
     <div id="dashCorpo"></div>
   </section>
@@ -2395,6 +2395,62 @@ async function imagemDash(){const ms=[...DASH_SEL].sort();if(!ms.length)throw ne
     const gTmp=g;  // repinta o conteúdo num canvas transparente
     g.clearRect(0,0,W,H);await corpo();kg.drawImage(c,0,0);b.drawImage(k,0,0);return new Promise(r=>bg.toBlob(r,"image/png"))}
   return new Promise(r=>fin.toBlob(r,"image/png"))}
+// 🗂️ visão geral do ano (uma imagem): como a divisão fecha o ano — presença, insights, mês a mês, por função, mais presentes e integrantes
+function vgAno(){const m=(DASH_SEL&&DASH_SEL.length?[...DASH_SEL].sort().pop():dashMeses()[0])||HOJE_ISO;return m.slice(0,4)}
+async function imagemVisaoGeral(ano){try{await document.fonts.ready}catch(e){}
+  const tit=getComputedStyle(document.querySelector("h1")).fontFamily||"sans-serif",txt=getComputedStyle(document.body).fontFamily||"sans-serif";
+  const W=1080,c=document.createElement("canvas");c.width=W;c.height=5200;const g=c.getContext("2d");
+  const gr=g.createLinearGradient(0,0,0,c.height);gr.addColorStop(0,"#151515");gr.addColorStop(1,"#050505");g.fillStyle=gr;g.fillRect(0,0,W,c.height);
+  const T=(t,x,y,size,cor,peso,fam,al)=>{g.font=`${peso||600} ${size}px ${fam||txt}`;g.fillStyle=cor||"#ECE7DC";g.textAlign=al||"left";g.fillText(t,x,y)};
+  const corta=(t,max,size,peso)=>{g.font=`${peso||600} ${size}px ${txt}`;if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+"…").width>max)t=t.slice(0,-1);return t+"…"};
+  const caixa=(x,y,w,h,r,fill)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);if(fill){g.fillStyle=fill;g.fill()}};
+  const linha=y=>{g.fillStyle="rgba(236,231,220,.14)";g.fillRect(60,y,W-120,2)};
+  const quebra=(t,max,size,peso)=>{g.font=`${peso||500} ${size}px ${txt}`;const out=[];let l="";String(t).split(" ").forEach(p=>{const n=l?l+" "+p:p;if(g.measureText(n).width>max&&l){out.push(l);l=p}else l=n});if(l)out.push(l);return out};
+  const cc=dashCalc(ano),ms=dashMeses().filter(m=>m.startsWith(ano)).sort();
+  const logo=await _img(LOGO);if(logo)g.drawImage(logo,60,52,96,96*logo.height/logo.width);
+  T("INSANOS M.C.",176,92,40,"#ECE7DC",800,tit);T(`Divisão ${DIV_NOME} · Regional ${DIV_REG}`,176,134,26,"#B8B2A6",500);linha(182);
+  T(`VISÃO GERAL ${ano}`,60,268,70,"#ECE7DC",800,tit);
+  T(`Como a divisão fecha o ano · ${cc.pres.n} ${cc.pres.n===1?"evento":"eventos"} · ${cc.ins.n} ${cc.ins.n===1?"insight":"insights"}`,60,316,30,"#D9B26A",600);
+  // as duas caveiras: presença e insights do ano
+  let y=0;for(const [cx,v,rot,sub] of [[300,cc.pres.pc,"Presença",`${cc.pres.p} presenças em ${cc.pres.p+cc.pres.a} marcações`],[780,cc.ins.pc,"Insights",`${cc.ins.p} respostas em ${cc.ins.p+cc.ins.a}`]]){
+    await desenharCaveira(g,cx,370,260,v);let yy=370+260+66;T(v==null?"–":v+"%",cx,yy,76,corFaixa(v)[1],800,tit,"center");
+    yy+=44;T(rot+" no ano",cx,yy,30,"#ECE7DC",600,null,"center");yy+=34;T(sub,cx,yy,22,"#7d776d",500,null,"center");y=Math.max(y,yy)}
+  // mês a mês (colunas: presença e insights)
+  y+=80;linha(y-40);T("Mês a mês",60,y,38,"#ECE7DC",700,tit);
+  {const top=y+40,gh=260,base=top+gh,gl=(W-160)/Math.max(1,ms.length),bw=Math.max(10,Math.min(34,gl*.34));
+    [0,50,100].forEach(v=>{g.fillStyle="rgba(236,231,220,.08)";g.fillRect(110,base-gh*v/100,W-170,2);T(v+"%",100,base-gh*v/100+8,20,"#7d776d",500,null,"right")});
+    ms.forEach((m,k)=>{const d=dashCalc(m),cx=110+gl*k+gl/2;
+      [[d.pres.pc,"#4CAF6A",-1],[d.ins.pc,"#D9B26A",1]].forEach(([v,cor,lado])=>{if(v==null)return;const x0=cx+(lado<0?-bw-3:3),h=Math.max(3,gh*v/100);
+        caixa(x0,base-h,bw,h,5,cor);if(bw>=18)T(v+"",x0+bw/2,base-h-8,bw>=26?19:16,"#ECE7DC",700,null,"center")});
+      T(MESES[+m.slice(5)-1].slice(0,3),cx,base+34,22,"#9c958a",600,null,"center")});
+    y=base+76;[["#4CAF6A","Presença"],["#D9B26A","Insights"]].reduce((x,[cor,r])=>{caixa(x,y-18,22,22,5,cor);T(r,x+32,y,22,"#B8B2A6",500);g.font=`500 22px ${txt}`;return x+60+g.measureText(r).width},60)}
+  // presença por função
+  y+=90;linha(y-46);T("Presença por função",60,y,38,"#ECE7DC",700,tit);y+=20;
+  GRUPOS.forEach(gp=>{const a=cc.pres.porG[gp];if(!a)return;const v=pct(a.p,a.a);y+=56;T(gp,60,y,28,"#ECE7DC",600);
+    caixa(260,y-24,W-60-260-110,28,8,"rgba(236,231,220,.08)");if(v)caixa(260,y-24,(W-60-260-110)*v/100,28,8,corFaixa(v)[1]);T(v==null?"–":v+"%",W-60,y,30,corFaixa(v)[1],800,tit,"right")});
+  // mais presentes do ano (quem participou de pelo menos metade dos eventos dele)
+  y+=96;linha(y-46);T("Mais presentes do ano",60,y,38,"#ECE7DC",700,tit);
+  {const L=Object.entries(cc.pres.porM).map(([i,x])=>({m:M_FULL[+i],p:x.p,t:x.p+x.a})).filter(x=>x.m&&x.t>=Math.max(3,Math.ceil(cc.pres.n*.5))).map(x=>({...x,v:pct(x.p,x.t-x.p)}))
+      .sort((a,b)=>b.v-a.v||b.p-a.p).slice(0,5);
+    L.forEach((x,k)=>{y+=58;T(`${k+1}º`,60,y,32,k?"#B8B2A6":"#E9B949",800,tit);T(corta(x.m.n,520,30,700),130,y,30,"#ECE7DC",700);T(`${x.v}%`,W-260,y,32,corFaixa(x.v)[1],800,tit,"right");T(`${x.p} de ${x.t}`,W-60,y,24,"#9c958a",500,null,"right")})}
+  // integrantes
+  y+=96;linha(y-46);T("Integrantes",60,y,38,"#ECE7DC",700,tit);
+  {const porG={};M_FULL.forEach(m=>{const k=grupoDe(m);porG[k]=(porG[k]||0)+1});
+    y+=92;T(String(M_FULL.length),60,y,64,"#ECE7DC",800,tit);g.font=`800 64px ${tit}`;T(`irmãos ativos hoje`,80+g.measureText(String(M_FULL.length)).width,y,28,"#B8B2A6",500);
+    y+=30;const cw=(W-120-4*14)/5;GRUPOS.forEach((gp,k)=>{const x=60+k*(cw+14);caixa(x,y,cw,104,14,"rgba(236,231,220,.06)");T(String(porG[gp]||0),x+cw/2,y+56,44,"#ECE7DC",800,tit,"center");T(gp,x+cw/2,y+88,22,"#9c958a",600,null,"center")});
+    y+=104;const pri=(EV_SETS.pres||[]).map(e=>e.d).filter(d=>d.startsWith(ano)).sort()[0]||"",
+      novos=M_FULL.filter(m=>{const d=m.dv||m.ls;if(d)return String(d).startsWith(ano);const en=ENTRADA[m.n]||"";return en.startsWith(ano)&&en>pri}).map(m=>m.n),af=(DADOS.afastados||[]).length;   // entrada: "na divisão desde" / "listas a partir de"; sem data, a 1ª marcação depois do 1º evento do ano
+    y+=60;T(`➕ Entraram em ${ano}: ${novos.length}`,60,y,28,"#ECE7DC",700);
+    if(novos.length)quebra(novos.join(", "),W-120,24,500).forEach(l=>{y+=36;T(l,60,y,24,"#9c958a",500)});
+    if(af){y+=50;T(`⏸️ Afastados hoje: ${af}`,60,y,28,"#ECE7DC",700)}}
+  y+=80;linha(y-30);const h=new Date();T(`Gerado em ${String(h.getDate()).padStart(2,"0")}/${String(h.getMonth()+1).padStart(2,"0")}/${h.getFullYear()} · App Insanos ${DIV_NOME}`,W/2,y+16,22,"#7d776d",500,null,"center");
+  const Hf=y+60,f=document.createElement("canvas");f.width=W;f.height=Hf;f.getContext("2d").drawImage(c,0,0);return new Promise(r=>f.toBlob(r,"image/png"))}
+async function entregarVisaoGeral(btn){const ant=btn.textContent;btn.textContent="Gerando…";btn.disabled=true;
+  try{const ano=vgAno(),blob=await imagemVisaoGeral(ano),nome=`Insanos ${DIV_NOME} - Visão geral ${ano}.png`,arq=new File([blob],nome,{type:"image/png"});
+    if(podeCompartilhar()&&navigator.canShare&&navigator.canShare({files:[arq]})){try{await navigator.share({files:[arq]});btn.textContent=ant;return}catch(e){if(e&&e.name==="AbortError"){btn.textContent=ant;return}}}
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    btn.textContent="Imagem salva em Downloads";setTimeout(()=>btn.textContent=ant,4000)
+  }catch(e){alert("Não consegui gerar a visão geral neste navegador.");btn.textContent=ant}finally{btn.disabled=false}}
 async function entregarImagemDash(btn){const ant=btn.textContent;btn.textContent="Gerando…";btn.disabled=true;
   try{const blob=await imagemDash(),ms=[...DASH_SEL].sort(),nome=`Insanos ${DIV_NOME} - Dashboard ${ms.length===1?ymNome(ms[0]).replace("/","-"):ms.map(m=>m.slice(5)+"-"+m.slice(2,4)).join(" ")}.png`,arq=new File([blob],nome,{type:"image/png"});
     if(podeCompartilhar()&&navigator.canShare&&navigator.canShare({files:[arq]})){try{await navigator.share({files:[arq]});btn.textContent=ant;return}catch(e){if(e&&e.name==="AbortError"){btn.textContent=ant;return}}}
@@ -2408,7 +2464,7 @@ function montarDash(){if(!$("dashView"))return;
   $("dashMesOp").addEventListener("click",ev=>{ev.stopPropagation();if(ev.target.dataset.lim){DASH_SEL=dashMeses().slice(0,1);lista(false);dashMostrar()}});
   $("dashMesOp").addEventListener("change",()=>{DASH_SEL=[...$("dashMesOp").querySelectorAll("input:checked")].map(x=>x.value);dashMostrar();lista(true)});
   document.addEventListener("click",()=>lista(false));
-  $("dashImg").onclick=()=>entregarImagemDash($("dashImg"));$("dashC8").onclick=()=>entregarImagemC8($("dashC8"))}
+  $("dashImg").onclick=()=>entregarImagemDash($("dashImg"));$("dashVG").onclick=()=>entregarVisaoGeral($("dashVG"));$("dashC8").onclick=()=>entregarImagemC8($("dashC8"))}
 // ---- card dos pagamentos (imagem com QR) e leitor ----
 function pagSituacao(n){return pagTravado(n)?"P":/aguard/i.test(pagStatus(n))?"C":"A"}
 function pagCodigoQR(){const P=DADOS.pag,ord=[...M].sort((a,b)=>a.o-b.o);
@@ -4492,7 +4548,7 @@ function cadOrdem(){return [...M_FULL].sort((a,b)=>a.o-b.o)}
 // ---- ordem automática da lista (a mesma regra da nuvem): comando (Diretor, Sub Diretor, Social, ADM) e depois Full, Meio, PP e Camiseta;
 //      dentro de cada grupo, do mais antigo no MC para o mais novo (empate: o mais velho de idade). "(Estágio)" não muda o lugar.
 const CARGO_ORD=["diretor","sub diretor","social","adm","full","meio","pp","camiseta"],CARGO_NOME=["Diretor","Sub Diretor","Social","ADM","Full","Meio","PP","Camiseta"];
-const CARGO_GRAU=[null,null,null,null,"VIII","IX","X","X"],CARGO_PLURAL=["","","","","Fulls","Meios","PPs","Camisetas"];
+const CARGO_GRAU=["VI","VI","VI","VI","VIII","IX","X","X"]   // comando é sempre grau VI,CARGO_PLURAL=["","","","","Fulls","Meios","PPs","Camisetas"];
 function cargoRank(c){const z=zNorm(String(c||"").replace(/\(.*?\)/g," ")).replace(/-/g," ").replace(/\s+/g," ").trim();
   for(const [k,i] of CARGO_ORD.map((k,i)=>[k,i]).sort((a,b)=>b[0].length-a[0].length))if(z.startsWith(k)||new RegExp("\\b"+k+"\\b").test(z))return i;return CARGO_ORD.length}
 const cargoEstagio=c=>/est[aá]gio/i.test(String(c||""));
@@ -4507,7 +4563,7 @@ const cargoCmp=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
 function cargoLugar(lista,ap,cargo,ent,nasc){const i=cargoRank(cargo),eu=cargoChave(cargo,ent,nasc),outros=lista.filter(m=>zNorm(m.n)!==zNorm(ap));
   if(i>=CARGO_ORD.length)return {txt:"⚠️ Cargo fora da regra da ordem: ele fica no fim da lista.",alerta:true};
   if(i<4){const ant=outros.map(m=>({m,k:cargoChave(m.c,m.ent,m.nasc)})).filter(x=>cargoCmp(x.k,eu)<=0).sort((a,b)=>cargoCmp(a.k,b.k)).pop();
-    return {txt:`👑 Comando · ${ant?`fica logo depois de ${ant.m.n} (${cargoBase(ant.m.c)})`:"fica em primeiro na lista"}. O grau não muda.`}}
+    return {txt:`👑 Comando · Grau VI · ${ant?`fica logo depois de ${ant.m.n} (${cargoBase(ant.m.c)})`:"fica em primeiro na lista"}`}}
   const g=outros.filter(m=>cargoRank(m.c)===i),pos=g.filter(m=>cargoCmp(cargoChave(m.c,m.ent,m.nasc),eu)<=0).length+1;
   const dt=ent?`entrada no MC ${ent.slice(5,7)}/${ent.slice(0,4)}`:"sem data de entrada no MC na planilha";
   return {txt:`✅ Grau ${CARGO_GRAU[i]} · fica em ${pos}º de ${g.length+1} entre os ${CARGO_PLURAL[i]} (${dt})`,alerta:!ent}}
@@ -4562,7 +4618,7 @@ function montarMudarCargo(){if(!$("mcLista"))return;
     if(its.some(it=>!it.quem||it.para==="")){alert("Em cada mudança, escolha o integrante e para onde ele vai (ou tire a mudança no ✕).");return}
     const nomes=its.map(it=>it.quem);if(new Set(nomes).size!==nomes.length){alert("O mesmo irmão está em duas mudanças. Deixe só uma para cada.");return}
     const ped=its.map(it=>{const m=M_FULL.find(x=>x.n===it.quem),c=cargoTexto(+it.para,it.est),i=+it.para;
-      return {m,c,d:{tipo:"integrante",acao:"cargo",apelido:it.quem,cargo:c,grau:i>=4?(CARGO_GRAU[i].length<=2?" ":"")+CARGO_GRAU[i]:"",apos:"",auto:true}}});
+      return {m,c,d:{tipo:"integrante",acao:"cargo",apelido:it.quem,cargo:c,grau:(CARGO_GRAU[i].length<=2?" ":"")+CARGO_GRAU[i],apos:"",auto:true}}});
     if(!confirm(`Confirmar ${ped.length>1?`as ${ped.length} mudanças`:"a mudança"}?\n\n${ped.map(x=>`• ${x.m.n}: ${cargoBase(x.m.c)} → ${x.c}`).join("\n")}\n\nO grau e o lugar na lista são acertados sozinhos. As marcações de presença e insights são mantidas.`))return;
     let ok=0;
     if(DADOS.nuvem){for(const x of ped){if(!(await nuvemEnviar(x.d,"",true)))break;ok++}
@@ -4591,7 +4647,7 @@ function montarCadastro(){if(!$("cadCampos"))return;
     $("diZap").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("diTexto").textContent),"_blank")}
   $("cadCargo").innerHTML='<option value="">Escolha…</option>'+CARGO_NOME.map((n,i)=>{const c=cargoTexto(i,false);return `<option value="${esc(c)}">${esc(i<4?"👑 "+c:c)}</option>`}).join("");
   // cargo: o grau sai sozinho (Full VIII, Meio IX, PP e Camiseta X); só no comando o grau é digitado. E mostra onde ele entra na lista.
-  window.cadLugarUI=()=>{const c=$("cadCargo").value,i=cargoRank(c),nivel=i>=4&&i<CARGO_ORD.length;$("cadGrauL").hidden=nivel;if(nivel)$("cadGrau").value=CARGO_GRAU[i];
+  window.cadLugarUI=()=>{const c=$("cadCargo").value,i=cargoRank(c),nivel=i<CARGO_ORD.length;$("cadGrauL").hidden=nivel;if(nivel)$("cadGrau").value=CARGO_GRAU[i];
     const d={};$("cadCampos").querySelectorAll("[data-cad]").forEach(el=>{d[el.dataset.cad]=el.value.trim()});
     {const fl=["num","nome","nasc","tel","email","colete","tam"].filter(k=>!d[k]);$("cadFalta").hidden=!(d.ap&&fl.length);
       $("cadFalta").textContent=`⚠️ Faltam: ${cpNomes(fl)}. Dá para efetivar assim e completar depois em ✏️ Alteração › 📝 Completar dados.`}
@@ -4647,18 +4703,19 @@ function montarCadastro(){if(!$("cadCampos"))return;
   $("sitQuem").innerHTML='<option value="">Escolha…</option>'+cadOrdem().map(m=>`<option value="a|${esc(m.n)}">${esc(m.n)} · ativo</option>`).join("")
     +afast.map(a=>`<option value="f|${esc(a.n)}">${esc(a.n)} · afastado</option>`).join("");
   // as opções de "O que fazer" só são remontadas quando muda o integrante (antes voltava sempre para a 1ª)
-  const campos=()=>{const a=$("sitAcao").value,v=$("sitQuem").value,af=(DADOS.afastados||[]).find(x=>"f|"+x.n===v);$("sitDesdeRot").hidden=a!=="afastar";
+  const campos=()=>{const a=$("sitAcao").value,v=$("sitQuem").value,af=(DADOS.afastados||[]).find(x=>"f|"+x.n===v);$("sitDesdeRot").hidden=a!=="afastar"&&a!=="saiu";$("sitDesdeTx").textContent=a==="saiu"?"Saiu da divisão em":"Data do pedido de afastamento";
     $("sitLugar").textContent=a==="reativar"&&af?(r=>r.txt.replace(/^✅ /,"✅ Volta como "+cargoBase(af.c)+" · "))(cargoLugar(cargoAtivos(),af.n,af.c,af.ent,af.nasc)):"";
-    if(a==="afastar"&&!$("sitDesde").value)$("sitDesde").value=new Date().toISOString().slice(0,10)};
+    if((a==="afastar"||a==="saiu")&&!$("sitDesde").value)$("sitDesde").value=new Date().toISOString().slice(0,10)};
   const acoes=()=>{const v=$("sitQuem").value,ativo=v.startsWith("a|");
-    $("sitAcao").innerHTML=!v?"":ativo?'<option value="afastar">Afastar</option><option value="excluir">Excluir (apaga da planilha)</option>':'<option value="reativar">Reativar</option><option value="excluir">Excluir (apaga da planilha)</option>';
+    $("sitAcao").innerHTML=!v?"":ativo?'<option value="afastar">Afastar</option><option value="saiu">🚪 Saiu da divisão (guarda o histórico)</option><option value="excluir">Excluir (apaga da planilha)</option>':'<option value="reativar">Reativar</option><option value="saiu">🚪 Saiu da divisão (guarda o histórico)</option><option value="excluir">Excluir (apaga da planilha)</option>';
     campos()};
   $("sitQuem").onchange=acoes;$("sitAcao").onchange=campos;acoes();
   $("sitGerar").onclick=async()=>{const v=$("sitQuem").value;if(!v){alert("Escolha o integrante.");return}
     const ap=v.slice(2),acao=$("sitAcao").value,d={tipo:"integrante",acao,apelido:ap};
-    if(acao==="afastar"){if(!$("sitDesde").value){alert("Informe a data do pedido de afastamento.");return}d.desde=$("sitDesde").value}
+    if(acao==="afastar"||acao==="saiu"){if(!$("sitDesde").value){alert(acao==="saiu"?"Informe a data em que ele saiu da divisão.":"Informe a data do pedido de afastamento.");return}d.desde=$("sitDesde").value}
     if(acao==="reativar"){d.apos="";d.auto=true}
-    const txt={afastar:`Afastar ${ap} a partir de ${lwBR(d.desde||"")}? Ele sai das listas e dos pagamentos.`,excluir:`EXCLUIR ${ap} DEFINITIVAMENTE?\n\nTodos os dados dele serão apagados da planilha: linha na Dados Integrantes, colunas na Presenca, Insights e Staff (com o histórico de presenças) e linha na PGTO. A numeração dos irmãos abaixo dele sobe.\n\n${DADOS.nuvem?"Se precisar desfazer: na planilha do Google, Arquivo > Histórico de versões.":"O GerarPainel faz um backup da planilha antes (pasta Lancamentos\\backup)."}`,reativar:`Reativar ${ap}? Ele volta para a lista no lugar certo do cargo dele (pela data de entrada no MC).`}[acao];
+    const txt={afastar:`Afastar ${ap} a partir de ${lwBR(d.desde||"")}? Ele sai das listas e dos pagamentos.`,
+      saiu:`${ap} saiu da divisão em ${lwBR(d.desde||"")}?\n\nEle sai das listas, dos pagamentos, do Regional e perde o acesso ao app. O histórico de presenças e insights dele continua guardado na planilha (nada é apagado).`,excluir:`EXCLUIR ${ap} DEFINITIVAMENTE?\n\nTodos os dados dele serão apagados da planilha: linha na Dados Integrantes, colunas na Presenca, Insights e Staff (com o histórico de presenças) e linha na PGTO. A numeração dos irmãos abaixo dele sobe.\n\n${DADOS.nuvem?"Se precisar desfazer: na planilha do Google, Arquivo > Histórico de versões.":"O GerarPainel faz um backup da planilha antes (pasta Lancamentos\\backup)."}`,reativar:`Reativar ${ap}? Ele volta para a lista no lugar certo do cargo dele (pela data de entrada no MC).`}[acao];
     if(!confirm(txt))return;
     if(await cadArquivo(d,`integrante_${acao}_${cadSlug(ap)}_${Date.now()}.json`))$("sitAviso").innerHTML=DADOS.nuvem?`✅ Enviado para a planilha. Em uns 3 minutos aparece no painel.`:`✅ Arquivo gerado. Rode o <b>GerarPainel</b> para aplicar na planilha.`}}
 const FC_CAMPOS=["Nome Da Tarjeta Do Colete","Nome Completo","Rg","Nascimento","Cep","Rua","Bairro","Cidade","Tel. com Whatssapp","Email",
