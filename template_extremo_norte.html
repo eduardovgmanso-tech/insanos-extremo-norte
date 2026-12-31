@@ -736,6 +736,7 @@ body:not(.individual) #secQuadro{display:none!important}
 #izLido b{color:#8FD9A3}
 .aniv-alerta{background:linear-gradient(90deg,rgba(217,178,106,.22),rgba(217,178,106,.08));border:1px solid rgba(217,178,106,.75);border-radius:12px;padding:12px 16px;margin:0 0 14px;color:#F0D9A8;font-size:15px;line-height:1.5}
 .aniv-alerta[hidden]{display:none}
+.aniv-bts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px} .aniv-bt{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;border:0;background:#1a1206;color:#F1CF6E!important;font:inherit;font-size:14.5px;font-weight:700;text-decoration:none;cursor:pointer} .aniv-bt:hover{filter:brightness(1.25)} .aniv-dica{font-size:13px;font-weight:500;opacity:.85;margin:0}
 body.tema-aniv .fundo-video{filter:sepia(.85) saturate(2.3) hue-rotate(-8deg) brightness(.95)}
 body.tema-aniv::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(120% 55% at 50% 0%,rgba(233,185,73,.16),transparent 70%)}
 body.tema-aniv .painel,body.tema-aniv .card,body.tema-aniv .q3,body.tema-aniv .tri button{border-color:rgba(233,185,73,.55)!important}
@@ -1371,6 +1372,8 @@ function catVer(v){CAT_VIS=v;EV_SETS.pres=v==="cv"?EV_CV:v==="todos"?EV_TODOS:EV
 // (os insights não contam: a regra "insight em branco vira NÃO" pode ter marcado irmão antes de ele entrar)
 const ENTRADA={};[[EV_TODOS,false],[EV_SETS.ins||[],true]].forEach(([L,soFalta])=>{const ja=new Set(soFalta?Object.keys(ENTRADA):[]);L.forEach(e=>(e.p||[]).forEach((v,i)=>{const m=M_FULL[i];
   if(m&&!ja.has(m.n)&&v!==null&&v!==undefined&&v!==""&&(!ENTRADA[m.n]||e.d<ENTRADA[m.n]))ENTRADA[m.n]=e.d}))});
+// a data da planilha manda: "Listas a partir de" / "Na divisão desde"; sem elas, nunca antes da "Entrada no MC" (ninguém entra na divisão antes de entrar no MC)
+M_FULL.forEach(m=>{const dt=m.ls||m.dv;if(dt){ENTRADA[m.n]=dt;return}if(m.ent&&(!ENTRADA[m.n]||ENTRADA[m.n]<m.ent))ENTRADA[m.n]=m.ent});
 const HOJE_ISO=(()=>{const x=new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")})();
 function contaEnt(v,i,d){if(d>HOJE_ISO)return null;   // evento que ainda não aconteceu: fora das estatísticas até o dia dele
   {const m=M_FULL[i],en=m&&ENTRADA[m.n];if(en&&d<en)return null}   // antes da entrada dele: não conta (nem o NÃO de insight antigo)
@@ -2929,6 +2932,9 @@ async function pushTela(){const bar=$("pushBar"),st=$("pushStatus");if(!bar||MOD
   bar.hidden=ok;
   if(st)st.textContent=ok?"✅ Ativadas: este aparelho recebe pagamento novo, aniversário amanhã e fim de afastamento.":(Notification.permission==="denied"?"⛔ Bloqueadas nas configurações do celular. Libere em Configurações › Apps › Insanos ADM › Notificações.":"Desativadas neste aparelho.");
   if($("pushAtivar2"))$("pushAtivar2").hidden=ok;if($("pushDesativar"))$("pushDesativar").hidden=!ok}
+// 🎂 texto dos parabéns para colar no WhatsApp junto com o fly (o do divisao.json, se tiver; "@nome do irmão" vira o apelido)
+function anivTexto(n){const pad="Hoje os parabéns vão para o nosso irmão! 🎉\n@nome do irmão\nMuita saúde, paz, felicidade e muitos quilômetros rodados. Que Deus ilumine sempre sua caminhada e que não faltem conquistas e bons momentos!\n\nFeliz aniversário, irmão! Tamo junto! 🤜🤛🏴";
+  const t=String(DADOS.fly_aniv_tx||"").trim()||pad;return t.includes("@nome do irmão")?t.replace(/@nome do irmão/g,"@"+n):t}
 // aviso no topo do ADM: aniversário amanhã (para preparar o fly) e hoje
 function alertaAniversarios(){const el=$("anivAlerta");if(!el||MODO!=="adm")return;
   const hoje=new Date();hoje.setHours(0,0,0,0);
@@ -2938,9 +2944,13 @@ function alertaAniversarios(){const el=$("anivAlerta");if(!el||MODO!=="adm")retu
     return {m,prox,dias:Math.round((prox-hoje)/864e5),faz:prox.getFullYear()-a}}).filter(x=>x.dias<=1).sort((x,y)=>x.dias-y.dias||x.m.o-y.m.o);
   if(!itens.length){el.hidden=true;return}
   const dm=d=>`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
-  el.innerHTML=itens.map(x=>x.dias===1
+  const url=String(DADOS.fly_aniv||"").trim(),bts=x=>`<div class="aniv-bts">${/^https:\/\//.test(url)?`<a class="aniv-bt" href="${esc(url)}" target="_blank" rel="noopener">🎨 Entrar no site para gerar o fly</a>`:""}<button type="button" class="aniv-bt" data-anivtx="${esc(x.m.n)}">📋 Copiar a mensagem</button></div>`;
+  el.innerHTML=itens.map(x=>(x.dias===1
     ?`<p>🎂 <b>Amanhã (${dm(x.prox)}) é aniversário de ${esc(x.m.n)}</b>: faz ${x.faz} anos. Hora de preparar o fly!</p>`
-    :`<p>🎉 <b>Hoje é aniversário de ${esc(x.m.n)}</b>: ${x.faz} anos. 🎂 Mande os parabéns!</p>`).join("");
+    :`<p>🎉 <b>Hoje é aniversário de ${esc(x.m.n)}</b>: ${x.faz} anos. 🎂 Mande os parabéns!</p>`)+bts(x)).join("")+`<p class="aniv-dica">Entre no site do Insanos com o seu login, gere o fly de aniversário, salve a imagem e mande no grupo junto com a mensagem copiada.</p>`;
+  el.onclick=async ev=>{const b=ev.target.closest("[data-anivtx]");if(!b)return;const t=anivTexto(b.dataset.anivtx);
+    try{await navigator.clipboard.writeText(t)}catch(_){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(_){}ta.remove()}
+    const o=b.textContent;b.textContent="✅ Mensagem copiada";setTimeout(()=>b.textContent=o,2500)};
   el.hidden=false;document.body.classList.toggle("tema-aniv",itens.some(x=>x.dias===0))}   // aniversário de irmão hoje: o app fica dourado
 function proximosAniversarios(){alertaAniversarios();
   if($("pushBtn")&&!$("pushBtn").onclick){$("pushBtn").onclick=pushAtivar;$("pushAtivar2").onclick=pushAtivar;$("pushDesativar").onclick=pushDesativar;pushTela()}
@@ -5110,7 +5120,7 @@ function motivosUI(ord,evs,sel){const B=$("motBloco");if(!B)return;try{sanfonasM
 // 🔴 eventos que já aconteceram e têm irmão sem marcação. Quem entrou depois do evento não conta: vale a data "listas a partir de" /
 //    "na divisão desde" ou, sem ela, o primeiro evento em que ele tem marcação (antes da entrada os campos ficam em branco).
 function lancPendentes(){const h=new Date(),hoje=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,"0")}-${String(h.getDate()).padStart(2,"0")}`,vazio=v=>v===null||v===undefined||v==="";
-  const inicio=M_FULL.map((m,i)=>m.ls||m.dv||EV_TODOS.filter(e=>e.d&&!vazio((e.p||[])[i])).reduce((a,e)=>!a||e.d<a?e.d:a,"")||"9999");
+  const inicio=M_FULL.map(m=>ENTRADA[m.n]||"9999");   // a mesma entrada do resto do app
   return EV_TODOS.map((e,k)=>({e,k})).filter(({e})=>e.d&&e.d<=hoje).map(({e,k})=>{let tot=0,falta=0;
     M_FULL.forEach((m,i)=>{if(inicio[i]>e.d)return;tot++;if(vazio((e.p||[])[i]))falta++});
     return {e,k,tot,falta}}).filter(x=>x.falta>0).sort((a,b)=>a.e.d<b.e.d?1:-1)}

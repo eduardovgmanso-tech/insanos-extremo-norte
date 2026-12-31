@@ -2563,7 +2563,7 @@ document.getElementById("perSel").onchange=ev=>{PER=ev.target.value;const m=D.me
 
 RANK_MIN_MEU = 3       # mesmo mínimo do ranking do painel
 
-def _entradas(eventos, eventos_ins):
+def _entradas(eventos, eventos_ins, membros=None):
     """A entrada de cada irmão = a 1ª marcação dele nos EVENTOS; só quem não tem nenhuma usa a 1ª dos insights
     (a regra "insight em branco vira NÃO" pode ter marcado irmão antes de ele entrar)."""
     ent = {}
@@ -2573,13 +2573,20 @@ def _entradas(eventos, eventos_ins):
             for i, v in enumerate(e["p"]):
                 if i not in ja and v not in (None, "") and (i not in ent or e["d"] < ent[i]):
                     ent[i] = e["d"]
+    # a data da planilha manda: "Listas a partir de" / "Na divisão desde"; sem elas, nunca antes da "Entrada no MC"
+    for i, m in enumerate(membros or []):
+        dt = m.get("ls") or m.get("dv")
+        if dt:
+            ent[i] = dt
+        elif m.get("ent") and (i not in ent or ent[i] < m["ent"]):
+            ent[i] = m["ent"]
     return ent
 
 def montar_pessoais(membros, eventos, eventos_ins, gerado):
     """Uma página por irmão (fora do comando) com e-mail: só os dados dele, médias e posições sem nomes."""
     PESSOAIS.clear()
     ano = str(datetime.date.today().year)
-    ent = _entradas(eventos, eventos_ins)
+    ent = _entradas(eventos, eventos_ins, membros)
     def conta(v, i, d):
         if d > datetime.date.today().isoformat():
             return None          # evento que ainda não aconteceu: fora das estatísticas até o dia dele
@@ -3133,7 +3140,7 @@ def montar_lembretes(membros, eventos, eventos_ins, pag):
     (de hoje em diante) e a mensalidade (se ainda não aparece como paga). A nuvem manda os lembretes nos horários."""
     hoje = datetime.date.today().isoformat()
     sete = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
-    ent = _entradas(eventos, eventos_ins)
+    ent = _entradas(eventos, eventos_ins, membros)
     def conta_irmao(i, d):
         return i in ent and d >= ent[i]
     passados = [e for e in eventos_ins if e["d"] <= hoje]
@@ -4983,7 +4990,8 @@ def main():
               for e in eventos if e["d"] >= _hj}
     gravar(SAIDA_ADM, {"modo": "adm", "resp": (ACESSOS_SOMENTE or [""])[0], "enq": enq_adm, "mapa": MAPA_INFO, "aph": APH, "excluidos": EXCLUIDOS, "ev_conv": [_ev_adm(e) for e in EVENTOS_CONV], "ru": ACESSOS_URL, "incf": INC_FRASES, "inca": INC_AGRADECE, "incb": INC_BAIXA, "inct": INC_TK, "m": membros, "ev": eventos_adm, "ev_ins": eventos_ins, "ev_staff": eventos_staff, "molde": molde, "pag": pag, "fotos": FOTOS_GAL, "fly": FLY, "acessos": ACESSOS, "afastados": AFASTADOS, "push": PUSH, "nuvem": NUVEM}, "Painel ADM - Acesso restrito ao Comando.",
            extras=[x for x in extras if x], rotulo="E-mail ou senha de acesso")
-    dados_adm = {"modo": "adm", "reg_adm": str(DIV.get("regional_adm", "")), "reinst": AVISO_REINSTALAR,
+    dados_adm = {"modo": "adm", "reg_adm": str(DIV.get("regional_adm", "")),
+                 "fly_aniv": str(DIV.get("fly_aniversario_url", "")), "fly_aniv_tx": str(DIV.get("parabens_texto", "")),   # 🎂 site do fly de aniversário e o texto dos parabéns "reinst": AVISO_REINSTALAR,
                  "enq": enq_adm, "mapa": MAPA_INFO, "aph": APH, "excluidos": EXCLUIDOS, "ev_conv": [_ev_adm(e) for e in EVENTOS_CONV], "ru": ACESSOS_URL, "incf": INC_FRASES, "inca": INC_AGRADECE, "incb": INC_BAIXA, "inct": INC_TK, "resp": (ACESSOS_SOMENTE or [""])[0], "quem": {e: ap for e, ap in EMAIL_APELIDO.items() if e in ADM_EMAILS}, "m": membros, "ev": eventos_adm, "ev_ins": eventos_ins, "ev_staff": eventos_staff, "molde": molde, "pag": pag, "fotos": FOTOS_GAL, "fly": FLY, "acessos": ACESSOS, "afastados": AFASTADOS, "push": PUSH, "nuvem": NUVEM}
     global VERSAO_ATUAL
     import hashlib as _h

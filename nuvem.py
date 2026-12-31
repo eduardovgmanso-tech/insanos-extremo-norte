@@ -545,7 +545,8 @@ def fechar_insights(api, pid):
     cab = [_sa(x) for x in (vdi[0] if vdi else [])]
     c_ls = next((i for i, x in enumerate(cab) if x.startswith("listas a partir")), None)
     c_dv = next((i for i, x in enumerate(cab) if x.startswith("na divis")), None)
-    fora, desde = set(), {}
+    c_mc = next((i for i, x in enumerate(cab) if x.startswith("entrada")), None)   # "Entrada no MC": ninguém entra na divisão antes dela
+    fora, desde, mc = set(), {}, {}
     for row in vdi[1:]:
         row = list(row) + [""] * 40
         ap = _sa(row[1])
@@ -554,6 +555,8 @@ def fechar_insights(api, pid):
         sit = _sa(row[C["sit"] - 1]) if C.get("sit") else ""
         if sit.startswith(("afast", "exclu", "saiu")):
             fora.add(ap)
+        if c_mc is not None and row[c_mc] not in ("", None) and data(row[c_mc]):
+            mc[ap] = data(row[c_mc])
         for c_x in (c_ls, c_dv):   # a entrada: "Listas a partir de" ou, sem ela, "Na divisão desde"
             if c_x is not None and row[c_x] not in ("", None) and data(row[c_x]):
                 desde[ap] = data(row[c_x]); break
@@ -586,7 +589,7 @@ def fechar_insights(api, pid):
     prim = {**prim, **_ev}                           # a dos eventos vale mais
     for ap in cols:
         if ap not in desde:
-            desde[ap] = prim.get(ap, "9999-12-31")   # nunca marcado: não recebe NÃO (ainda não dá para saber quando entrou)
+            desde[ap] = max(prim.get(ap, "9999-12-31"), mc.get(ap, ""))   # nunca antes da "Entrada no MC"   # nunca marcado: não recebe NÃO (ainda não dá para saber quando entrou)
     grav = []
     for r, d in ins:
         if d >= ult:

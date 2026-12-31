@@ -16,5 +16,8 @@
   "acessos_somente": [
     "Edu"
   ],
-  "regional_adm": "@Marcello - Marcello - Regional ADM - SP3"
+  "regional_adm": "@Marcello - Marcello - Regional ADM - SP3",
+  "_ajuda_aniversario": "Fly de aniversário: a página de entrada do site do Insanos (o fly é gerado lá, depois do login) e o texto dos parabéns (\"@nome do irmão\" vira o apelido do aniversariante).",
+  "fly_aniversario_url": "https://w18mc1.websiteseguro.com/Login.aspx",
+  "parabens_texto": "Hoje os parabéns vão para o nosso irmão! 🎉\n@nome do irmão\nMuita saúde, paz, felicidade e muitos quilômetros rodados. Que Deus ilumine sempre sua caminhada e que não faltem conquistas e bons momentos!\n\nFeliz aniversário, irmão! Tamo junto! 🤜🤛🏴"
 }
