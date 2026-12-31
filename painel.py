@@ -2563,19 +2563,28 @@ document.getElementById("perSel").onchange=ev=>{PER=ev.target.value;const m=D.me
 
 RANK_MIN_MEU = 3       # mesmo mínimo do ranking do painel
 
+def _entradas(eventos, eventos_ins):
+    """A entrada de cada irmão = a 1ª marcação dele nos EVENTOS; só quem não tem nenhuma usa a 1ª dos insights
+    (a regra "insight em branco vira NÃO" pode ter marcado irmão antes de ele entrar)."""
+    ent = {}
+    for evs, so_falta in ((eventos, False), (eventos_ins, True)):
+        ja = set(ent) if so_falta else set()
+        for e in evs:
+            for i, v in enumerate(e["p"]):
+                if i not in ja and v not in (None, "") and (i not in ent or e["d"] < ent[i]):
+                    ent[i] = e["d"]
+    return ent
+
 def montar_pessoais(membros, eventos, eventos_ins, gerado):
     """Uma página por irmão (fora do comando) com e-mail: só os dados dele, médias e posições sem nomes."""
     PESSOAIS.clear()
     ano = str(datetime.date.today().year)
-    ent = {}
-    for evs in (eventos, eventos_ins):
-        for e in evs:
-            for i, v in enumerate(e["p"]):
-                if v not in (None, "") and (i not in ent or e["d"] < ent[i]):
-                    ent[i] = e["d"]
+    ent = _entradas(eventos, eventos_ins)
     def conta(v, i, d):
         if d > datetime.date.today().isoformat():
             return None          # evento que ainda não aconteceu: fora das estatísticas até o dia dele
+        if i in ent and d < ent[i]:
+            return None          # antes da entrada dele: não conta (nem o NÃO de insight antigo)
         if v == "-":
             return 0
         if v in (None, ""):
@@ -3124,12 +3133,7 @@ def montar_lembretes(membros, eventos, eventos_ins, pag):
     (de hoje em diante) e a mensalidade (se ainda não aparece como paga). A nuvem manda os lembretes nos horários."""
     hoje = datetime.date.today().isoformat()
     sete = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
-    ent = {}
-    for evs in (eventos, eventos_ins):
-        for e in evs:
-            for i, v in enumerate(e["p"]):
-                if v not in (None, "") and (i not in ent or e["d"] < ent[i]):
-                    ent[i] = e["d"]
+    ent = _entradas(eventos, eventos_ins)
     def conta_irmao(i, d):
         return i in ent and d >= ent[i]
     passados = [e for e in eventos_ins if e["d"] <= hoje]

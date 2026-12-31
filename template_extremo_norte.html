@@ -1367,10 +1367,13 @@ function catChips(){return ANAL==="pres"?`<div class="cat-vis" role="group" aria
 function catVer(v){CAT_VIS=v;EV_SETS.pres=v==="cv"?EV_CV:v==="todos"?EV_TODOS:EV_OF;try{aplicarAnalise();montarFiltros();render()}catch(e){console.error(e)}}
 // ENTRADA: cada irmão conta a partir do primeiro evento em que aparece marcado (✅, ❌, Staff ou –).
 // Antes disso não conta; depois, se ficar sem marcação, conta como "não foi / não respondeu".
-const ENTRADA={};[EV_TODOS,EV_SETS.ins||[]].forEach(L=>L.forEach(e=>(e.p||[]).forEach((v,i)=>{const m=M_FULL[i];
-  if(m&&v!==null&&v!==undefined&&v!==""&&(!ENTRADA[m.n]||e.d<ENTRADA[m.n]))ENTRADA[m.n]=e.d})));
+// a entrada de cada irmão = a 1ª marcação dele nos EVENTOS (base de eventos); só quem ainda não tem nenhuma usa a 1ª dos insights.
+// (os insights não contam: a regra "insight em branco vira NÃO" pode ter marcado irmão antes de ele entrar)
+const ENTRADA={};[[EV_TODOS,false],[EV_SETS.ins||[],true]].forEach(([L,soFalta])=>{const ja=new Set(soFalta?Object.keys(ENTRADA):[]);L.forEach(e=>(e.p||[]).forEach((v,i)=>{const m=M_FULL[i];
+  if(m&&!ja.has(m.n)&&v!==null&&v!==undefined&&v!==""&&(!ENTRADA[m.n]||e.d<ENTRADA[m.n]))ENTRADA[m.n]=e.d}))});
 const HOJE_ISO=(()=>{const x=new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")})();
 function contaEnt(v,i,d){if(d>HOJE_ISO)return null;   // evento que ainda não aconteceu: fora das estatísticas até o dia dele
+  {const m=M_FULL[i],en=m&&ENTRADA[m.n];if(en&&d<en)return null}   // antes da entrada dele: não conta (nem o NÃO de insight antigo)
   if(v==="-")return 0;if(v===null||v===undefined||v===""){const m=M_FULL[i],en=m&&ENTRADA[m.n];return en&&d>=en?0:null}return v}
 const evComEntrada=e=>(e.p||[]).map((v,k)=>contaEnt(v,k,e.d));
 EV=EV_SETS.pres.map((e,i)=>({...e,i,p:evComEntrada(e)}));   // já na abertura do painel, com a regra da entrada

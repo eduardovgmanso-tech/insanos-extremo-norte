@@ -557,7 +557,8 @@ def fechar_insights(api, pid):
         for c_x in (c_ls, c_dv):   # a entrada: "Listas a partir de" ou, sem ela, "Na divisão desde"
             if c_x is not None and row[c_x] not in ("", None) and data(row[c_x]):
                 desde[ap] = data(row[c_x]); break
-    # sem nenhuma das duas datas: a entrada é a primeira marcação dele (Presença ou Insights), como o app já conta a porcentagem
+    # sem nenhuma das duas datas: a entrada é a primeira marcação dele na Presença (base de eventos), como o app conta a porcentagem;
+    # só quem não tem nenhuma marcação na Presença usa a primeira dos Insights
     prim = {}
     def marcas(vv, cl):
         lin_ = lambda r: list(vv[r - 1]) + [""] * 80
@@ -568,7 +569,6 @@ def fechar_insights(api, pid):
             for ap, col in cl.items():
                 if str(lin_(r)[col - 1]).strip() and (ap not in prim or d_ < prim[ap]):
                     prim[ap] = d_
-    marcas(v, cols)
     try:
         aba_p = _aba_real(api, pid, "Presenca")
         vp = _ler(api, pid, f"'{aba_p}'!A1:BZ400") if aba_p else []
@@ -582,6 +582,8 @@ def fechar_insights(api, pid):
             marcas(vp, cp)
     except Exception:
         pass
+    _ev = dict(prim); prim.clear(); marcas(v, cols)   # 1ª marcação nos Insights
+    prim = {**prim, **_ev}                           # a dos eventos vale mais
     for ap in cols:
         if ap not in desde:
             desde[ap] = prim.get(ap, "9999-12-31")   # nunca marcado: não recebe NÃO (ainda não dá para saber quando entrou)
