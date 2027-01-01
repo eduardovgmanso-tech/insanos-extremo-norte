@@ -444,20 +444,27 @@ function bioPerguntar(d,seguir){
 const otpCache=()=>{try{return JSON.parse(localStorage.getItem("otp_s")||"{}")}catch(_){return {}}};
 const otpHoje=()=>{const x=new Date();return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()};
 function otpGuardar(d,s){const c=otpCache();c[d]={s,exp:Date.now()+90*864e5,dia:otpHoje()};try{localStorage.setItem("otp_s",JSON.stringify(c))}catch(_){}}
+// código já pedido e ainda valendo (10 min): se o celular fechar o app para abrir o e-mail, ao voltar ele NÃO pede outro código
+// (pedir de novo invalida o primeiro); a tela do código volta sozinha para o mesmo e-mail
+const OTP_PEND_MS=9*60*1000;
+function otpPend(){try{const p=JSON.parse(localStorage.getItem("otp_pend")||"null");return p&&p.e&&Date.now()-p.t<OTP_PEND_MS?p:null}catch(_){return null}}
+function otpPendSet(d){try{d?localStorage.setItem("otp_pend",JSON.stringify({e:d,t:Date.now()})):localStorage.removeItem("otp_pend")}catch(_){}}
 function otpEsquecer(d){const c=otpCache();delete c[d];try{localStorage.setItem("otp_s",JSON.stringify(c))}catch(_){}}
 async function otpPost(o){const r=await fetch(P.otp,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});return r.json()}
 function otpPedaco(d,viaDigital){const c=otpCache()[d];
   if(c&&c.exp>Date.now()&&(viaDigital||c.dia===otpHoje()))return Promise.resolve(c.s);   // e-mail: código 1x por dia · digital: 90 dias
   return new Promise(resolve=>{const box=document.getElementById("otpBox"),msg=document.getElementById("otpMsg"),inp=document.getElementById("otpC");
-    const fim=s=>{box.hidden=true;["cpf","b"].forEach(id=>document.getElementById(id).hidden=false);document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="");resolve(s)};
-    const pedir=async()=>{msg.textContent="Enviando o código…";try{const j=await otpPost({tipo:"otp_pedir",email:d});
+    const fim=s=>{otpPendSet(null);box.hidden=true;["cpf","b"].forEach(id=>document.getElementById(id).hidden=false);document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="");resolve(s)};
+    const pedir=async()=>{msg.textContent="Enviando o código…";try{const j=await otpPost({tipo:"otp_pedir",email:d});if(j.ok)otpPendSet(d);
         const mascara=e=>{const[u,dom]=String(e).split("@"),n=Math.max(1,Math.min(3,u.length-2)),P=new Set();while(P.size<n)P.add(Math.floor(Math.random()*u.length));   // 3 letras em lugares sorteados (menos, se o e-mail for curto)
           return [...u].map((c,i)=>P.has(i)?c:"*").join("")+"@"+(dom||"")};   // 🔒 e-mail disfarçado na tela
         msg.innerHTML=j.ok?`📧 Enviamos um código para <b>${mascara(d).replace(/</g,"&lt;")}</b>. Digite abaixo.<span style="display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(233,185,73,.12);border:1px solid rgba(233,185,73,.35);text-align:left;line-height:1.35">Não chegou em 1 minuto? Procure na pasta <b>Spam</b> (ou Lixo eletrônico) e toque em <b>“Não é spam”</b>: os próximos códigos chegam direto na caixa de entrada.</span>`:"⚠️ "+(j.erro||"Não consegui enviar o código.");
         if(!j.ok&&/cadastrado/.test(j.erro||""))setTimeout(()=>fim(null),2500)}
       catch(e){msg.textContent="⚠️ Não consegui enviar o código agora. Confira a internet e toque em Reenviar."}};
     ["cpf","b","bioB"].forEach(id=>{const x=document.getElementById(id);if(x)x.hidden=true});document.querySelectorAll('label[for="cpf"]').forEach(x=>x.style.display="none");
-    box.hidden=false;inp.value="";setTimeout(()=>inp.focus(),100);pedir();
+    box.hidden=false;inp.value="";setTimeout(()=>inp.focus(),100);
+    {const pd=otpPend();if(pd&&pd.e===d){const min=Math.max(1,Math.ceil((OTP_PEND_MS-(Date.now()-pd.t))/60000));   // voltou do e-mail: usa o código que já foi enviado
+      msg.innerHTML=`📧 O código já foi enviado para o seu e-mail há pouco. <b>Digite abaixo</b> (vale por mais uns ${min} min).<br><span style="font-size:13px;color:#B8B2A6">Não achou? Procure no spam ou toque em "Reenviar código".</span>`}else pedir()}
     document.getElementById("otpRe").onclick=ev=>{ev.preventDefault();pedir()};
     document.getElementById("otpVolta").onclick=ev=>{ev.preventDefault();fim(null)};
     const conferir=async()=>{const cod=inp.value.replace(/\D/g,"");if(cod.length!==6){msg.textContent="Digite os 6 números do código.";return}
@@ -653,6 +660,9 @@ function carrega(mostra){let c=document.getElementById("carrega");
   c.innerHTML=`<div class="cl-cav"><img src="${P.cav}" alt=""><img class="ouro" src="${P.cav}" alt=""></div><p>Abrindo o painel…</p>`;document.body.appendChild(c)}
 new MutationObserver(()=>{if(erro.textContent.trim())carrega(false)}).observe(erro,{childList:true,characterData:true,subtree:true});
 (function(){const ob=document.getElementById("otpBox");if(ob)new MutationObserver(()=>{if(!ob.hidden)carrega(false)}).observe(ob,{attributes:true})})();
+// voltou para o app com um código pedido há pouco (o celular fechou o app ao abrir o e-mail): continua de onde parou
+setTimeout(()=>{const pd=P.otp&&otpPend();if(!pd||location.hash.startsWith("#sos="))return;const f=document.getElementById("f");
+  if(!cpf.value)cpf.value=pd.e;if(cpf.value.trim().toLowerCase()===pd.e&&f.requestSubmit)f.requestSubmit()},300);
 document.getElementById("f").addEventListener("submit",async ev=>{
   ev.preventDefault();erro.textContent="";carrega(true);
   solic.hidden=true;
@@ -1888,10 +1898,12 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
     if(PAR.length>2)crPar.push(["🛑",`+ ${PAR.length-2} parada${PAR.length>3?"s":""} no caminho (veja a lista).`]);   // no máximo 2 no cronograma: a letra não fica miúda
     const tChega=hm(x.hSai,hIda*60+Pc.length*20+c.parMin),dv=x.volta&&x.volta!==x.ida?` (${br(x.volta).slice(0,5)})`:"";
     const cr=[[x.hEnc,`Encontro${x.lEnc?" no "+x.lEnc:""}.`],[x.hSai,`Saída de ${ORI}.`]].concat(crPar).concat([[tChega,`Chegada a ${CAI}${Pc.length?` (com ${Pc.length} ponto${Pc.length>1?"s":""} turístico${Pc.length>1?"s":""} no caminho)`:""}.`],
-      [x.com?"🍽️":null,x.com?`Refeição no ${x.com}.`:null],[x.hVol,x.iv||x.hVol?`Saída de ${CAI} (retorno)${dv}.`:null],[x.hVol?hm(x.hVol,hIda*60+c.parMin):"",x.iv||x.hVol?`Chegada prevista em ${ORI}${dv}.`:null]]).filter(l=>l[1]).slice(0,9);
+      [x.com?"🍽️":null,x.com?`Refeição no ${x.com}.`:null]]).concat(x.hVol?[[x.hVol,`Saída de ${CAI} (retorno)${dv}.`],[hm(x.hVol,hIda*60+c.parMin),`Chegada prevista em ${ORI}${dv}.`]]
+        :x.iv?[["↩️",`Retorno para ${ORI}${dv} (horário livre).`]]:[]).filter(l=>l[1]).slice(0,9);   // sem o horário da volta: uma linha só, sem "--:--"
     const secCron=(X,Y,w,h)=>{painel(X,Y,w,h,"CRONOGRAMA");const st=Math.min(40,(h-70)/cr.length),fs=Math.min(26,st*.78);
-      cr.forEach(([hh,t],k)=>{const yy=Y+70+st*(k+.75);T("🕒",X+16,yy,{s:fs-2});T(hh||"--:--",X+54,yy,{s:fs+2,f:/^\d/.test(hh||"")?FT:FB,w:400,cor:AM,max:96});T(t,X+156,yy,{s:fs,w:400,max:w-170})})};
-    const cu=[["⛽","COMBUSTÍVEL",R$(c.comb)],["🛣️","PEDÁGIOS",(x.pracas!=null?x.pracas+" praça"+(x.pracas===1?"":"s")+" · ":"")+R$(c.ped)],["🍽️","ALIMENTAÇÃO",R$(c.alim)]].concat(c.noi?[["🏨","HOSPEDAGEM",R$(c.hot)]]:[]);
+      cr.forEach(([hh,t],k)=>{const yy=Y+70+st*(k+.75);if(/^\d/.test(hh||""))T("🕒",X+16,yy,{s:fs-2});T(hh||"•",X+54,yy,{s:fs+2,f:/^\d/.test(hh||"")?FT:FB,w:400,cor:AM,max:96});T(t,X+156,yy,{s:fs,w:400,max:w-170})})};
+    const nPr=x.pracas>0?x.pracas+" praça"+(x.pracas===1?"":"s"):"";   // itens sem valor (R$ 0,00) não aparecem: o flyer fica mais limpo
+    const cu=[["⛽","COMBUSTÍVEL",R$(c.comb)]].concat(c.ped>0?[["🛣️","PEDÁGIOS",(nPr?nPr+" · ":"")+R$(c.ped)]]:nPr?[["🛣️","PEDÁGIOS",nPr]]:[]).concat(c.alim>0?[["🍽️","ALIMENTAÇÃO",R$(c.alim)]]:[]).concat(c.noi&&c.hot>0?[["🏨","HOSPEDAGEM",R$(c.hot)]]:[]);
     const secCustos=(X,Y,w,h)=>{painel(X,Y,w,h,"CUSTOS ESTIMADOS");const st=Math.min(56,(h-150)/cu.length);
       if(st<36){const cw=(w-40)/2,ch=(h-150)/Math.ceil(cu.length/2);   // não cabem em linhas: grade de 2 colunas
         cu.forEach(([ic,r,v],k)=>{const bx=X+20+(k%2)*cw,by=Y+56+Math.floor(k/2)*ch;T(ic,bx,by+ch*.62,{s:26});T(r,bx+40,by+ch*.42,{s:20,f:FT,w:400,max:cw-48});T(v,bx+40,by+ch*.42+26,{s:24,f:FT,w:400,cor:AM,max:cw-48})})}
@@ -1900,7 +1912,11 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       T("TOTAL ESTIMADO",X+20,Y+h-40,{s:30,f:FT,w:400,cor:AM,max:w*.5});T(R$(c.tot),X+w-20,Y+h-20,{s:42,f:FT,w:400,cor:BR,al:"right",max:w*.48})};
     const Pl=Pc.map((p,k)=>[p,String(k+1)]).concat((x.paradas||[]).map(p=>[{n:`Parada: ${p.n} (${p.min} min)`},"🛑"])).concat(P.filter(p=>p.g==="d").map(p=>[p,"🏁"]));
     const secPontos=(X,Y,w,h)=>{painel(X,Y,w,h,"PONTOS TURÍSTICOS");const n=Math.max(1,Math.floor((h-96)/32)),L=Pl.slice(0,n);
-      if(!L.length){T("Direto ao destino 🏁",X+16,Y+110,{s:28,w:400});return}
+      if(!L.length){const cx_=X+w/2,my=Y+44+(h-44)/2;   // nenhum ponto marcado: selo "direto ao destino" centralizado
+        if(h<215||w>h*1.6){g.font=`44px ${FB}`;const ew=g.measureText("🏁").width;g.font=`400 34px ${FT}`;const tw=Math.min(g.measureText("DIRETO AO DESTINO").width,w-ew-60),x0=cx_-(ew+16+tw)/2;
+          T("🏁",x0,my+16,{s:44});T("DIRETO AO DESTINO",x0+ew+16,my+6,{s:34,f:FT,w:400,cor:AM,max:tw});T("sem paradas no caminho",x0+ew+16,my+34,{s:20,w:400,cor:CZ,max:tw});return}
+        const sy=h/262;T("🏁",cx_,Y+118*sy,{s:58,al:"center"});T("DIRETO AO",cx_,Y+172*sy,{s:36,f:FT,w:400,cor:AM,al:"center",max:w-30});T("DESTINO",cx_,Y+210*sy,{s:36,f:FT,w:400,cor:AM,al:"center",max:w-30});
+        T("sem paradas no caminho",cx_,Y+240*sy,{s:20,w:400,cor:CZ,al:"center",max:w-30});return}
       L.forEach(([p,m],k)=>{const yy=Y+88+k*32;if(m==="🏁"||m==="🛑")T(m,X+16,yy,{s:22});else{g.fillStyle=BR;g.beginPath();g.arc(X+28,yy-8,14,0,7);g.fill();T(m,X+28,yy-1,{s:19,f:FT,w:400,cor:"#111",al:"center"})}
         T(p.n,X+54,yy,{s:23,w:400,max:w-70})});
       if(L.some(([p])=>p.g==="d"))T("🏁 no destino",X+w-20,Y+h-12,{s:18,w:400,cor:CZ,al:"right"})};
@@ -1912,10 +1928,11 @@ function holoCobrir(el,mask){if(!el||el.__hl||!el.parentNode)return;   // envelo
       const sy=h/262;if(c.noi){T("🏨",X+w/2,Y+130*sy,{s:60,al:"center"});T(`${c.noi} NOITE${c.noi>1?"S":""}`,X+w/2,Y+190*sy,{s:34,f:FT,w:400,cor:AM,al:"center"});T(R$(x.diaria||0)+" / noite",X+w/2,Y+226*sy,{s:22,w:400,al:"center"})}
       else{T("NÃO",X+w/2,Y+108*sy,{s:36,f:FT,w:400,cor:th.ok,al:"center"});T("NECESSÁRIA",X+w/2,Y+146*sy,{s:36,f:FT,w:400,cor:th.ok,al:"center"});T("🚫🏨",X+w/2,Y+222*sy,{s:52,al:"center"})}};
     const ck=viaChecklist(x,c),docOk=!ck.some(t=>/🪪|📄|CNH|Licenc/.test(t)&&!t.startsWith("✅")),manOk=!ck.some(t=>t.startsWith("⚠️")&&/Troca|Revis|Pneu|Rela/.test(t));
-    const CK=[["Documentação em dia",docOk],["Manutenção em dia",manOk],["Moto abastecida",0],["Pneus calibrados",0],["Capa de chuva",0],["Celular carregado",0]];
+    const CK=[["Documentação em dia",docOk],["Manutenção em dia",manOk],["Moto abastecida",1],["Pneus calibrados",1],["Capa de chuva",1],["Celular carregado",1]];   // 0 = pendente (⚠️)
     const secCheck=(X,Y,w,h)=>{painel(X,Y,w,h,"CHECKLIST");const col=w>520?2:1,lin=Math.ceil(CK.length/col),st=Math.min(30,(h-74)/lin),cw=(w-20)/col;
-      CK.forEach(([t,ok],k)=>{const bx=X+18+Math.floor(k/lin)*cw,yy=Y+66+st*(k%lin+.8);g.strokeStyle=AM;g.lineWidth=2;g.strokeRect(bx,yy-18,20,20);
-        if(ok){g.strokeStyle=th.ok;g.lineWidth=4;g.beginPath();g.moveTo(bx+2,yy-8);g.lineTo(bx+9,yy);g.lineTo(bx+22,yy-20);g.stroke()}T(t,bx+32,yy,{s:22,w:400,max:cw-50})})};
+      CK.forEach(([t,ok],k)=>{const bx=X+18+Math.floor(k/lin)*cw,yy=Y+66+st*(k%lin+.8);
+        if(ok){g.fillStyle="#3ecf6e";rr(bx,yy-20,24,24,5);g.fill();g.strokeStyle="#111";g.lineWidth=4;g.lineCap="round";g.lineJoin="round";g.beginPath();g.moveTo(bx+5,yy-8);g.lineTo(bx+10,yy-3);g.lineTo(bx+19,yy-14);g.stroke()}
+        else T("⚠️",bx-1,yy+2,{s:22});T(t,bx+34,yy,{s:22,w:400,cor:ok?BR:AM,max:cw-50})})};
     const ob=[];if(x.clima)ob.push(x.clima.p>=40?`🌧️ Possibilidade de chuva (${x.clima.p}%): LEVE CAPA DE CHUVA!`:`☀️ Previsão: ${x.clima.tmin}° a ${x.clima.tmax}°C, ${x.clima.p}% de chuva.`);
     if(x.obs)ob.push("📌 "+x.obs);if(!ob.length)ob.push("🤝 Respeite a formação e o ritmo do grupo.");
     const secObs=(X,Y,w,h)=>{painel(X,Y,w,h,"OBSERVAÇÕES");const n=Math.max(1,Math.floor((h-58)/40));ob.slice(0,n).forEach((t,k)=>T(t,X+20,Y+84+k*40,{s:26,w:700,cor:k===0&&x.clima&&x.clima.p>=40?AM:BR,max:w-36}))};
