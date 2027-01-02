@@ -1911,7 +1911,7 @@ def enviar_lembretes(g):
                 manda(f"{hoje}|{slot}|ev|{ev['d']}|{ev['nome']}|{email}", tit, corpo, "lembrete-ev", icone=icone, so_para=email, rsvp={"d": ev["d"], "e": ev["nome"]},
                       imagem=_fly_do_evento(g, ev["d"], ev["nome"]))
         # mensalidade: 9h, de 3 dias antes até o dia do vencimento (só quem ainda não aparece como pago)
-        if slot == "m" and venc and not p.get("pago"):
+        if slot == "m" and venc and not p.get("pago") and not p.get("esp"):   # esp: o boleto do mês ainda não foi gerado
             k = (venc - hoje).days
             if 0 <= k <= 3:
                 mes, dv = MESES_PT[venc.month - 1], venc.strftime("%d/%m")
@@ -2215,7 +2215,9 @@ def verificar_boletos(api, pid, g):
         else:
             novo = "Em aberto"
             if not boleto_do_mes:
-                item["obs"] = f"boleto com vencimento {vb:%d/%m/%Y}: o boleto deste mês ainda não foi cadastrado"
+                mes_b, mes_c = MESES_PT[vb.month - 1], MESES_PT[ciclo.month - 1]
+                item["obs"] = (f"{mes_b} pago ✅ · {mes_c} ainda sem boleto" if selo and "pag" in selo.lower()
+                               else f"{mes_b} em aberto · {mes_c} ainda sem boleto")
             elif selo:
                 item["obs"] = f"situação no boleto: {selo}"
         ap_man = g._manual_de(rotulo, manual)

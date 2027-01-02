@@ -1189,7 +1189,9 @@ const MESES_N=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Ag
 // Minha mensalidade: a situação do mês, o boleto a um toque e, se precisar, o pedido do boleto ao ADM
 function mensQuadro(){const M=D.mens,st=String(M.st||""),mes=M.venc?MESES_N[+M.venc.slice(5,7)-1]:"",venc=M.venc?M.venc.slice(8,10)+"/"+M.venc.slice(5,7):"";
   const pago=/pag|ades/i.test(st)&&!/aberto/i.test(st),comp=/aguard|compens/i.test(st);
-  if(pago)return `<div class="card" id="mensal"><h2 style="margin:0">💵 Minha mensalidade</h2><p style="margin:6px 0 0;font-weight:700;color:#4CAF6A">✅ ${mes} paga. Valeu, irmão!</p></div>`;
+  if(pago)return `<div class="card" id="mensal" data-q="✅ ${mes} paga"><h2 style="margin:0">💵 Minha mensalidade</h2><p style="margin:6px 0 0;font-weight:700;color:#4CAF6A">✅ ${mes} paga. Valeu, irmão!</p></div>`;
+  if(M.esp&&!comp)return `<div class="card" id="mensal" data-q="🕓 ${mes} · boleto ainda não saiu"><h2 style="margin:0">💵 Minha mensalidade</h2><p style="margin:6px 0 0;font-weight:700">🕓 O boleto de ${mes} ainda não saiu.</p>
+    <p class="nota" style="margin:6px 0 0">O do mês passado está pago ✅. Quando o boleto de ${mes.toLowerCase()} for gerado, ele chega pelos avisos do app.</p></div>`;
   return `<details class="card mens-d" id="mensal"><summary><span><b>💵 Minha mensalidade</b><small>${comp?`⏰ ${mes} em compensação`:`⏳ ${mes} em aberto${venc?" · vence "+venc:""}`}</small></span><i>›</i></summary>
     <div class="qbts">${M.lk?`<a class="qz" href="${es(M.lk)}" target="_blank" rel="noopener" style="text-decoration:none">📄 Abrir meu boleto</a>`:""}
     ${M.adm?`<button id="mensPedir">🙋 Pedir o boleto ao ${es(M.adm)}</button>`:""}</div>
@@ -2460,7 +2462,7 @@ try{localStorage.setItem("aph_ok",JSON.stringify(D.aph||[]))}catch(_){}   // os 
     const L=(D.anivs||[]).map(a=>({...a,d:dias(a.md)})).sort((a,b)=>a.d-b.d),a=L[0];
     if(a)Q.push({id:"anivC",ico:"🎂",t:"Aniversários",p:a.n===D.n?"Você!":a.n,s:a.d===0?"🎉 Hoje!":`${a.md.slice(3,5)}/${a.md.slice(0,2)} · ${a.d===1?"amanhã":"em "+a.d+" dias"}`,ouro:a.d===0})}
   const ms=document.getElementById("mensal");
-  if(ms){const sm=(ms.querySelector("summary small")||{}).textContent||"";Q.push({id:"mensal",ico:"💵",t:"Mensalidade",p:sm.replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").split("·")[0].trim(),s:(sm.split("·")[1]||"").trim(),ouro:/aberto/i.test(sm)})}
+  if(ms){const sm=(ms.querySelector("summary small")||{}).textContent||ms.dataset.q||"";Q.push({id:"mensal",ico:"💵",t:"Mensalidade",p:sm.replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").split("·")[0].trim(),s:(sm.split("·")[1]||"").trim(),ouro:/aberto/i.test(sm)})}
   if(Q.length<2){tri.remove();return}   // com um bloco só, fica como está
   tri.style.setProperty("--n",Q.length);
   Q.forEach(q=>{const d=document.getElementById(q.id);if(d){d.classList.add("em-tri");d.open=false}});
@@ -2688,7 +2690,7 @@ def montar_pessoais(membros, eventos, eventos_ins, gerado):
                              if e["d"].startswith(ano) and conta(e["p"][i], i, e["d"]) is not None]
         dados = {"email": email, "push": MEU_PUSH, "cu": (NUVEM or {}).get("url", ""), "n": m["n"], "c": m.get("c", ""), "ent": m.get("ent", ""), "reinst": AVISO_REINSTALAR if AVISO_REINSTALAR.get("quem") == "todos" else None,
                  "sede": str(DIV.get("sede_endereco", "")), "sede_n": str(DIV.get("sede_local", "")),
-                 "mens": ({"st": PAG_MEU.get("st", {}).get(m["n"], ""), "lk": PAG_MEU.get("lk", {}).get(m["n"], ""), "venc": PAG_MEU.get("venc", ""),
+                 "mens": ({"st": PAG_MEU.get("st", {}).get(m["n"], ""), "lk": PAG_MEU.get("lk", {}).get(m["n"], ""), "venc": PAG_MEU.get("venc", ""), "esp": m["n"] in PAG_MEU.get("esp", []),
                            "adm": next((x["n"] for x in membros if str(x.get("c", "")).strip().lower().startswith("adm")), "")} if PAG_MEU else None),
                  "cmd": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],
                  "irm": [{"n": x["n"], "c": x.get("c", "")} for x in membros if x["n"].lower() not in {a.lower() for a in AUTORIZADOS + ADM_EXTRA} and x["n"] != m["n"]],   # ✉️ os outros irmãos (para mandar mensagem a qualquer um)
@@ -3177,7 +3179,7 @@ def montar_lembretes(membros, eventos, eventos_ins, pag):
         st = str(pag.get("status", {}).get(m["n"], "") or "")
         pago = bool(re.search(r"pago|aguard|ades", st, re.I))
         pessoas.append({"n": m["n"], "email": email.strip().lower(), "ins": ins, "ev": evs,
-                        "pago": pago, "boleto": pag.get("boleto", {}).get(m["n"], "")})
+                        "pago": pago, "esp": m["n"] in (pag.get("espera") or []), "boleto": pag.get("boleto", {}).get(m["n"], "")})
     LEMBRETES.clear()
     LEMBRETES.update({"hoje": hoje, "venc": pag.get("venc"), "pessoas": pessoas})
 
@@ -3376,6 +3378,23 @@ def _letra(c):
 #  Verificação automática dos pagamentos (links da Iugu na aba PGTO)
 # ---------------------------------------------------------------------
 ARQ_VERIF = os.path.join(PASTA, "pagamentos_verificacao.json")
+
+def boletos_em_espera(membros, venc_iso):
+    """Quem ainda está com o boleto de um mês anterior JÁ PAGO na planilha: o boleto deste mês ainda não foi gerado.
+    Esses irmãos não contam como 'sem pagamento' (aguardam o boleto novo)."""
+    fora = set()
+    try:
+        with open(ARQ_VERIF, encoding="utf-8") as f:
+            v = json.load(f)
+    except Exception:
+        return fora
+    for it in v.get("itens", []):
+        vb, selo = str(it.get("venc_boleto") or ""), str(it.get("selo") or "").lower()
+        if vb and vb[:7] < str(venc_iso)[:7] and "pag" in selo:
+            for m in membros:
+                if str(it.get("rotulo", "")).lower().endswith(m["n"].lower()):
+                    fora.add(m["n"]); break
+    return fora
 ARQ_LOG   = os.path.join(PASTA_LANC, "verificacao_pagamentos.log")
 
 def _log(msg):
@@ -4837,6 +4856,7 @@ def main():
     global PAG_MEU
     try:   # mensalidade de cada irmão (Meu painel › Minha mensalidade): situação, link do boleto e vencimento
         PAG_MEU = {"venc": vencimento(datetime.date.today().year, datetime.date.today().month).isoformat(), "st": {}, "lk": {}}
+        PAG_MEU["esp"] = sorted(boletos_em_espera(membros, PAG_MEU["venc"]))   # boleto do mês ainda não gerado (o anterior está pago)
         for r in pgto:
             rot = texto(r[1])
             m_ = next((m for m in membros if rot and rot.lower().endswith(m["n"].lower())), None)
@@ -4932,6 +4952,7 @@ def main():
                         pag["obs"][m["n"]] = it["obs"]; break
         except Exception:
             pass
+    pag["espera"] = sorted(boletos_em_espera(membros, pag["venc"]))   # boleto do mês ainda não gerado (o anterior está pago): não conta como "sem pagamento"
     if pag.get("verif_antiga"):
         for ap, st in list(pag["status"].items()):
             if "pago" in str(st).lower():
