@@ -20,6 +20,9 @@
     // os textos soltos da página (mesmo dentro de blocos com ícones ou outros elementos junto), com a posição exata de cada um
     const textos=[];for(const d of docs){const tw=d.createTreeWalker(d.body,NodeFilter.SHOW_TEXT);let n;while((n=tw.nextNode())){const s=(n.nodeValue||"").trim();if(!s||s.length>40)continue;
       const rg=d.createRange();rg.selectNodeContents(n);const r=rg.getBoundingClientRect();if(!r.width&&!r.height)continue;textos.push({s,el:n.parentElement,b:{x:(r.left+r.right)/2,y:(r.top+r.bottom)/2,l:r.left,r:r.right,h:r.height}})}}
+    // cabeçalhos feitos com botões (<input value="Janeiro">): o texto fica no value, não na página
+    for(const d of docs){for(const el of d.querySelectorAll('input[type=button],input[type=submit],input[type=text][readonly]')){const s=String(el.value||"").trim();if(!s||s.length>40)continue;
+      const r=el.getBoundingClientRect();if(!r.width&&!r.height)continue;textos.push({s,el,b:{x:(r.left+r.right)/2,y:(r.top+r.bottom)/2,l:r.left,r:r.right,h:r.height}})}}
     if(!linhas.length){
       let cabs=MESES.map(m=>{const c=textos.find(o=>nz(o.s)===m||nz(o.s).startsWith(m+" ")||nz(o.s).startsWith(m.slice(0,3)+"/"));return c?c.b:null});
       const nomes=textos.filter(o=>/^\d+\s*[-–]\s*\S.*$/.test(o.s)&&!/\d+,\d{2}/.test(o.s)).map(o=>({el:o.el,s:o.s,b:o.b}));
@@ -28,9 +31,15 @@
         const xs=docs.flatMap(d=>[...d.querySelectorAll("a[href]")]).filter(a=>/^https?:/i.test(a.href)&&txt(a).trim()).map(a=>caixa(a)).filter(b=>b.x>Math.max(...nomes.map(n=>n.b.r))).map(b=>b.x).sort((a,b)=>a-b);
         const grupos=[];for(const x of xs){const g=grupos[grupos.length-1];if(g&&x-g.f<25){g.f=x;g.s+=x;g.n++}else grupos.push({i:x,f:x,s:x,n:1})}
         if(grupos.length>=10&&grupos.length<=12){cabs=grupos.map(g=>({x:g.s/g.n,l:g.i-20,r:g.f+20}));while(cabs.length<12)cabs.push(null)}}
-      if(cabs.filter(Boolean).length>=10&&nomes.length)porPos={cabs,nomes,plano:cabs.length&&cabs.every(Boolean)?"":"B"}}
+      if(cabs.filter(Boolean).length<10&&nomes.length){
+        // plano C: sem os nomes dos meses na página (ex.: o site virou o ano): as 12 colunas pela posição dos valores (75,00) de cada mês, da esquerda para a direita
+        const dir=Math.max(...nomes.map(n=>n.b.r)),vs=textos.filter(o=>/^(R\$\s*)?\d{1,3}(\.\d{3})*,\d{2}$/.test(o.s)&&o.b.x>dir).map(o=>o.b).sort((a,b)=>a.x-b.x);
+        const gv=[];for(const b of vs){const g=gv[gv.length-1];if(g&&b.x-g.f<25){g.f=b.x;g.s+=b.x;g.n++;g.l=Math.min(g.l,b.l)}else gv.push({f:b.x,s:b.x,n:1,l:b.l})}
+        const fortes=gv.filter(g=>g.n>=Math.max(2,nomes.length*.3));
+        if(fortes.length===12){cabs=fortes.map((g,k)=>({x:g.s/g.n,l:g.l-6,r:k<11?fortes[k+1].l-6:1e9}));porPos={cabs,nomes,plano:"C"}}}
+      if(!porPos&&cabs.filter(Boolean).length>=10&&nomes.length)porPos={cabs,nomes,plano:cabs.length&&cabs.every(Boolean)?"":"B"}}
     if(!linhas.length&&!porPos){const ex=textos.filter(o=>/jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez/i.test(o.s)).slice(0,4).map(o=>o.s).join(" | ");
-      alert("Não achei a tabela de mensalidades nesta página.\n(diagnóstico: "+tabs.length+" tabela(s), "+(docs.length-1)+" quadro(s), "+textos.filter(o=>MESES.includes(nz(o.s))).length+" mês(es) e "+textos.filter(o=>/^\d+\s*[-–]\s*\S/.test(o.s)).length+" nome(s) achados; textos com mês: "+(ex||"nenhum")+")");return}
+      alert("Não achei a tabela de mensalidades nesta página.\n(diagnóstico: "+tabs.length+" tabela(s), "+(docs.length-1)+" quadro(s), "+textos.filter(o=>MESES.includes(nz(o.s))).length+" mês(es) e "+textos.filter(o=>/^\d+\s*[-–]\s*\S/.test(o.s)).length+" nome(s), "+textos.filter(o=>/^(R\$\s*)?\d{1,3}(\.\d{3})*,\d{2}$/.test(o.s)).length+" valor(es) e "+docs.flatMap(d=>[...d.querySelectorAll("a[href]")]).filter(a=>/^https?:/i.test(a.href)).length+" link(s) achados; textos com mês: "+(ex||"nenhum")+")");return}
     const hoje=new Date(),resp=prompt("Pegar os boletos de qual mês? (1 a 12)",String(hoje.getMonth()+1));if(resp===null)return;
     const mi=parseInt(resp,10)-1;if(!(mi>=0&&mi<12)){alert("Mês inválido.");return}
     if(porPos){
